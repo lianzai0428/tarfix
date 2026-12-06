@@ -1,8 +1,18 @@
 import 'package:material_ui/material_ui.dart';
+import 'core/database/supabase_config.dart';
 
-void main() {
+
+/*void main() {
+  runApp(const MyApp());
+}*/
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SupabaseConfig.initialize();
   runApp(const MyApp());
 }
+// example: To retrieve the currently authenticated user's ID:
+// final userId = SupabaseConfig.client.auth.currentUser?.id;
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
