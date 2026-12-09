@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:tarfix/features/reporting/providers/reporting_provider.dart';
+import 'core/auth/auth_provider.dart';
 import 'core/database/supabase_config.dart';
-
+import 'core/navigation/auth_gate.dart';
 
 /*void main() {
   runApp(const MyApp());
@@ -20,13 +23,22 @@ class MyApp extends StatelessWidget {
   // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'TARFix',
-      theme: ThemeData(
-        //choose your own favourite color or further setting if have time
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => AuthProvider()..restoreSession(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => ReportingProvider(),
+        ),
+      ],
+      child: MaterialApp(
+        title: 'TARFix',
+        theme: ThemeData(
+          colorScheme: .fromSeed(seedColor: Colors.deepPurple),
+        ),
+        home: const AuthGate(),
       ),
-      home: const MyHomePage(title: 'Demo Home Page'),
     );
   }
 }
@@ -41,26 +53,18 @@ class MyHomePage extends StatefulWidget {
 }
 
 class _MyHomePageState extends State<MyHomePage> {
-
-
   @override
   Widget build(BuildContext context) {
-
     return Scaffold(
       appBar: AppBar(
-
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         title: Text(widget.title),
-
-        actions : []
+        actions: [],
       ),
       body: Center(
-
         child: Column(
-
           mainAxisAlignment: .center,
-          children: [
-          ],
+          children: [],
         ),
       ),
     );
