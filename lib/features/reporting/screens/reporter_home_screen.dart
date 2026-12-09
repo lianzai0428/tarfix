@@ -5,6 +5,8 @@ import 'package:tarfix/core/database/supabase_config.dart';
 import 'package:tarfix/features/reporting/models/reporting_models.dart';
 import 'package:tarfix/features/reporting/providers/reporting_provider.dart';
 import 'package:tarfix/features/reporting/screens/create_report_screen.dart';
+import 'package:tarfix/features/reporting/screens/drafts_screen.dart';
+import 'package:tarfix/features/reporting/screens/notifications_screen.dart';
 import 'package:tarfix/features/reporting/screens/report_detail_screen.dart';
 
 // Main dashboard for Reporters to view, filter, sync, and create reports.
@@ -101,6 +103,37 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
           title: const Text('TARFix - My Reports'),
           actions: [
             IconButton(
+              tooltip: 'Saved Drafts',
+              icon: Badge(
+                isLabelVisible: provider.draftCount > 0,
+                label: Text('${provider.draftCount}'),
+                child: const Icon(Icons.drafts_outlined),
+              ),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => DraftsScreen(userId: _effectiveReporterId),
+                  ),
+                );
+              },
+            ),
+            IconButton(
+              tooltip: 'Notifications',
+              icon: Badge(
+                isLabelVisible: provider.unreadNotificationCount > 0,
+                label: Text('${provider.unreadNotificationCount}'),
+                child: const Icon(Icons.notifications_outlined),
+              ),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        NotificationsScreen(userId: _effectiveReporterId),
+                  ),
+                );
+              },
+            ),
+            IconButton(
               tooltip: 'Sync Reports',
               icon: Badge(
                 isLabelVisible: provider.pendingSyncCount > 0,
@@ -134,7 +167,7 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        '${provider.pendingSyncCount} report(s) saved locally. Tap sync when online.',
+                        '${provider.pendingSyncCount} report(s) saved locally (Pending Sync). Tap sync when online.',
                         style: TextStyle(
                           fontSize: 13,
                           color: Colors.amber.shade900,
@@ -273,18 +306,39 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
                       color: Colors.grey.shade700,
                     ),
                   ),
+                  const Spacer(),
                   if (isUnsynced) ...[
-                    const SizedBox(width: 6),
-                    Tooltip(
-                      message: 'Pending cloud sync',
-                      child: Icon(
-                        Icons.cloud_upload_outlined,
-                        size: 16,
-                        color: Colors.amber.shade800,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.amber.shade100,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.cloud_upload_outlined,
+                            size: 14,
+                            color: Colors.amber.shade900,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Pending Sync',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.amber.shade900,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+                    const SizedBox(width: 6),
                   ],
-                  const Spacer(),
                   Container(
                     padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -341,7 +395,9 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
               ],
               const SizedBox(height: 8),
               Text(
-                'Submitted: $formattedDate',
+                isUnsynced
+                    ? 'Saved locally: $formattedDate'
+                    : 'Submitted: $formattedDate',
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   color: Colors.grey.shade600,
                 ),
