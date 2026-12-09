@@ -1,4 +1,4 @@
-// Data models for the Reporting module (M1), aligned with Supabase schema.
+// Data models for the Reporting module (M1), aligned with Supabase and SQLite schemas.
 
 class IssueCategoryItem {
   final String issueCategoryId;
@@ -263,6 +263,105 @@ class ReportStatusHistoryItem {
       'changed_by': changedBy,
       'note': note,
       'changed_at': changedAt.toUtc().toIso8601String(),
+    };
+  }
+}
+
+class ReportDraft {
+  final String draftId;
+  final String userId;
+  final String? locationId;
+  final String? assetId;
+  final String? issueCategoryId;
+  final String title;
+  final String description;
+  final DateTime updatedAt;
+
+  ReportDraft({
+    required this.draftId,
+    required this.userId,
+    this.locationId,
+    this.assetId,
+    this.issueCategoryId,
+    this.title = '',
+    this.description = '',
+    required this.updatedAt,
+  });
+
+  factory ReportDraft.fromMap(Map<String, dynamic> map) {
+    return ReportDraft(
+      draftId: map['draft_id'] as String,
+      userId: map['user_id'] as String,
+      locationId: map['location_id'] as String?,
+      assetId: map['asset_id'] as String?,
+      issueCategoryId: map['issue_category_id'] as String?,
+      title: (map['title'] as String?) ?? '',
+      description: (map['description'] as String?) ?? '',
+      updatedAt: DateTime.parse(map['updated_at'] as String),
+    );
+  }
+
+  Map<String, dynamic> toSqliteMap() {
+    return {
+      'draft_id': draftId,
+      'user_id': userId,
+      'location_id': locationId,
+      'asset_id': assetId,
+      'issue_category_id': issueCategoryId,
+      'title': title,
+      'description': description,
+      'updated_at': updatedAt.toUtc().toIso8601String(),
+    };
+  }
+}
+
+class NotificationItem {
+  final String notificationId;
+  final String userId;
+  final String? reportId;
+  final String? workOrderId;
+  final String title;
+  final String message;
+  final bool isRead;
+  final DateTime createdAt;
+
+  NotificationItem({
+    required this.notificationId,
+    required this.userId,
+    this.reportId,
+    this.workOrderId,
+    required this.title,
+    required this.message,
+    this.isRead = false,
+    required this.createdAt,
+  });
+
+  factory NotificationItem.fromMap(Map<String, dynamic> map) {
+    final rawRead = map['is_read'];
+    final read = rawRead is bool ? rawRead : (rawRead == 1);
+
+    return NotificationItem(
+      notificationId: map['notification_id'] as String,
+      userId: map['user_id'] as String,
+      reportId: map['report_id'] as String?,
+      workOrderId: map['work_order_id'] as String?,
+      title: map['title'] as String,
+      message: map['message'] as String,
+      isRead: read,
+      createdAt: DateTime.parse(map['created_at'] as String),
+    );
+  }
+
+  Map<String, dynamic> toSqliteMap() {
+    return {
+      'notification_id': notificationId,
+      'user_id': userId,
+      'report_id': reportId,
+      'work_order_id': workOrderId,
+      'title': title,
+      'message': message,
+      'is_read': isRead ? 1 : 0,
+      'created_at': createdAt.toUtc().toIso8601String(),
     };
   }
 }

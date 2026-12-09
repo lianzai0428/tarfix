@@ -1,5 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
+import 'package:tarfix/features/reporting/repositories/reporting_local_schema.dart';
 
 // access the database using final db = await LocalDatabase().database;
 // instead of final db = await LocalDatabase.instance.database;
@@ -42,5 +43,6 @@ class LocalDatabase {
     // Local tables will be added in Phase 2.
     // in Phase 2, we must coordinate schema versions and implement onUpgrade as well as onCreate.
     // Otherwise, existing installations will not receive the new tables.
+    await createReportingTables(db);
   }
 }
