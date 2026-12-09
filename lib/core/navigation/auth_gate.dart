@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:tarfix/features/reporting/screens/reporter_home_screen.dart';
 import '../auth/auth_provider.dart';
 import '../auth/screens/login_screen.dart';
 
@@ -24,7 +25,10 @@ class AuthGate extends StatelessWidget {
     final profile = auth.profile!;
     switch (profile.appRole) {
       case 'reporter':
-        return _PlaceholderHome(role: 'Reporter', name: profile.fullName);
+        return ReporterHomeScreen(
+          reporterId: profile.userId,
+          onSignOut: () => context.read<AuthProvider>().logout(),
+        );
       case 'admin':
         return _PlaceholderHome(role: 'Facility Admin', name: profile.fullName);
       case 'technician':
