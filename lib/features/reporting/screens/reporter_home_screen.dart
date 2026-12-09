@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tarfix/core/database/supabase_config.dart';
 import 'package:tarfix/features/reporting/models/reporting_models.dart';
@@ -79,132 +79,149 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
         .join(' ');
   }
 
+  Widget _withMaterialLocalizations(Widget child) {
+    return Localizations(
+      locale: const Locale('en', 'US'),
+      delegates: const [
+        DefaultMaterialLocalizations.delegate,
+        DefaultWidgetsLocalizations.delegate,
+      ],
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ReportingProvider>();
     final filteredReports = _applyFilter(provider.reports);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('TARFix - My Reports'),
-        actions: [
-          IconButton(
-            tooltip: 'Sync Reports',
-            icon: Badge(
-              isLabelVisible: provider.pendingSyncCount > 0,
-              label: Text('${provider.pendingSyncCount}'),
-              child: const Icon(Icons.sync),
-            ),
-            onPressed: provider.isLoading
-                ? null
-                : () => provider.refreshReports(_effectiveReporterId),
-          ),
-          if (widget.onSignOut != null)
+    return _withMaterialLocalizations(
+      Scaffold(
+        appBar: AppBar(
+          title: const Text('TARFix - My Reports'),
+          actions: [
             IconButton(
-              tooltip: 'Sign Out',
-              icon: const Icon(Icons.logout),
-              onPressed: widget.onSignOut,
+              tooltip: 'Sync Reports',
+              icon: Badge(
+                isLabelVisible: provider.pendingSyncCount > 0,
+                label: Text('${provider.pendingSyncCount}'),
+                child: const Icon(Icons.sync),
+              ),
+              onPressed: provider.isLoading
+                  ? null
+                  : () => provider.refreshReports(_effectiveReporterId),
             ),
-        ],
-      ),
-      body: Column(
-        children: [
-          if (provider.pendingSyncCount > 0)
-            Container(
-              width: double.infinity,
-              color: Colors.amber.shade100,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(
-                children: [
-                  Icon(Icons.cloud_off, size: 18, color: Colors.amber.shade900),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      '${provider.pendingSyncCount} report(s) saved locally. Tap sync when online.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.amber.shade900,
+            if (widget.onSignOut != null)
+              IconButton(
+                tooltip: 'Sign Out',
+                icon: const Icon(Icons.logout),
+                onPressed: widget.onSignOut,
+              ),
+          ],
+        ),
+        body: Column(
+          children: [
+            if (provider.pendingSyncCount > 0)
+              Container(
+                width: double.infinity,
+                color: Colors.amber.shade100,
+                padding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Row(
+                  children: [
+                    Icon(Icons.cloud_off,
+                        size: 18, color: Colors.amber.shade900),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${provider.pendingSyncCount} report(s) saved locally. Tap sync when online.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Colors.amber.shade900,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
+                ),
+              ),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                children: [
+                  _buildFilterChip('all', 'All'),
+                  const SizedBox(width: 8),
+                  _buildFilterChip('active', 'Active'),
+                  const SizedBox(width: 8),
+                  _buildFilterChip('pending', 'Pending'),
+                  const SizedBox(width: 8),
+                  _buildFilterChip('in_progress', 'In Progress'),
+                  const SizedBox(width: 8),
+                  _buildFilterChip('resolved', 'Resolved'),
+                  const SizedBox(width: 8),
+                  _buildFilterChip('cancelled', 'Cancelled'),
                 ],
               ),
             ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
-              children: [
-                _buildFilterChip('all', 'All'),
-                const SizedBox(width: 8),
-                _buildFilterChip('active', 'Active'),
-                const SizedBox(width: 8),
-                _buildFilterChip('pending', 'Pending'),
-                const SizedBox(width: 8),
-                _buildFilterChip('in_progress', 'In Progress'),
-                const SizedBox(width: 8),
-                _buildFilterChip('resolved', 'Resolved'),
-                const SizedBox(width: 8),
-                _buildFilterChip('cancelled', 'Cancelled'),
-              ],
-            ),
-          ),
-          if (provider.errorMessage != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: MaterialBanner(
-                content: Text(provider.errorMessage!),
-                backgroundColor: Colors.red.shade50,
-                actions: [
-                  TextButton(
-                    onPressed: provider.clearError,
-                    child: const Text('Dismiss'),
-                  ),
-                ],
-              ),
-            ),
-          Expanded(
-            child: provider.isLoading && provider.reports.isEmpty
-                ? const Center(child: CircularProgressIndicator())
-                : RefreshIndicator(
-              onRefresh: () =>
-                  provider.refreshReports(_effectiveReporterId),
-              child: filteredReports.isEmpty
-                  ? ListView(
-                children: const [
-                  SizedBox(height: 120),
-                  Center(
-                    child: Text(
-                      'No maintenance reports found.\nTap "New Report" to submit an issue.',
-                      textAlign: TextAlign.center,
+            if (provider.errorMessage != null)
+              Padding(
+                padding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: MaterialBanner(
+                  content: Text(provider.errorMessage!),
+                  backgroundColor: Colors.red.shade50,
+                  actions: [
+                    TextButton(
+                      onPressed: provider.clearError,
+                      child: const Text('Dismiss'),
                     ),
-                  ),
-                ],
-              )
-                  : ListView.builder(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 80),
-                itemCount: filteredReports.length,
-                itemBuilder: (context, index) {
-                  final report = filteredReports[index];
-                  return _buildReportCard(context, report);
-                },
+                  ],
+                ),
+              ),
+            Expanded(
+              child: provider.isLoading && provider.reports.isEmpty
+                  ? const Center(child: CircularProgressIndicator())
+                  : RefreshIndicator(
+                onRefresh: () =>
+                    provider.refreshReports(_effectiveReporterId),
+                child: filteredReports.isEmpty
+                    ? ListView(
+                  children: const [
+                    SizedBox(height: 120),
+                    Center(
+                      child: Text(
+                        'No maintenance reports found.\nTap "New Report" to submit an issue.',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ],
+                )
+                    : ListView.builder(
+                  padding:
+                  const EdgeInsets.fromLTRB(12, 4, 12, 80),
+                  itemCount: filteredReports.length,
+                  itemBuilder: (context, index) {
+                    final report = filteredReports[index];
+                    return _buildReportCard(context, report);
+                  },
+                ),
               ),
             ),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => CreateReportScreen(
-                reporterId: _effectiveReporterId,
+          ],
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => CreateReportScreen(
+                  reporterId: _effectiveReporterId,
+                ),
               ),
-            ),
-          );
-        },
-        icon: const Icon(Icons.add),
-        label: const Text('New Report'),
+            );
+          },
+          icon: const Icon(Icons.add),
+          label: const Text('New Report'),
+        ),
       ),
     );
   }

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tarfix/features/reporting/providers/reporting_provider.dart';
 
@@ -29,6 +29,17 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
     _titleController.dispose();
     _descriptionController.dispose();
     super.dispose();
+  }
+
+  Widget _withMaterialLocalizations(Widget child) {
+    return Localizations(
+      locale: const Locale('en', 'US'),
+      delegates: const [
+        DefaultMaterialLocalizations.delegate,
+        DefaultWidgetsLocalizations.delegate,
+      ],
+      child: child,
+    );
   }
 
   Future<void> _handleSubmit() async {
@@ -68,153 +79,155 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
   Widget build(BuildContext context) {
     final provider = context.watch<ReportingProvider>();
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Submit Maintenance Report'),
-      ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            DropdownButtonFormField<String>(
-              initialValue: _selectedCategoryId,
-              decoration: const InputDecoration(
-                labelText: 'Issue Category *',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.category_outlined),
-              ),
-              items: provider.categories
-                  .map(
-                    (cat) => DropdownMenuItem<String>(
-                  value: cat.issueCategoryId,
-                  child: Text(cat.name),
+    return _withMaterialLocalizations(
+      Scaffold(
+        appBar: AppBar(
+          title: const Text('Submit Maintenance Report'),
+        ),
+        body: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: _selectedCategoryId,
+                decoration: const InputDecoration(
+                  labelText: 'Issue Category *',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.category_outlined),
                 ),
-              )
-                  .toList(),
-              onChanged: (value) {
-                setState(() {
-                  _selectedCategoryId = value;
-                });
-              },
-              validator: (value) =>
-              value == null ? 'Please select an issue category' : null,
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              initialValue: _selectedLocationId,
-              decoration: const InputDecoration(
-                labelText: 'Location *',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.location_on_outlined),
+                items: provider.categories
+                    .map(
+                      (cat) => DropdownMenuItem<String>(
+                    value: cat.issueCategoryId,
+                    child: Text(cat.name),
+                  ),
+                )
+                    .toList(),
+                onChanged: (value) {
+                  setState(() {
+                    _selectedCategoryId = value;
+                  });
+                },
+                validator: (value) =>
+                value == null ? 'Please select an issue category' : null,
               ),
-              items: provider.locations
-                  .map(
-                    (loc) => DropdownMenuItem<String>(
-                  value: loc.locationId,
-                  child: Text('${loc.name} (${loc.locationType})'),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                initialValue: _selectedLocationId,
+                decoration: const InputDecoration(
+                  labelText: 'Location *',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.location_on_outlined),
                 ),
-              )
-                  .toList(),
-              onChanged: (value) {
-                setState(() {
-                  _selectedLocationId = value;
-                  _selectedAssetId = null;
-                });
-                provider.loadAssetsForLocation(value);
-              },
-              validator: (value) =>
-              value == null ? 'Please select a location' : null,
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              key: ValueKey(_selectedLocationId),
-              initialValue: _selectedAssetId,
-              decoration: InputDecoration(
-                labelText: 'Affected Asset (Optional)',
-                border: const OutlineInputBorder(),
-                prefixIcon: const Icon(Icons.devices_other_outlined),
-                helperText: _selectedLocationId == null
-                    ? 'Select a location first to view available assets'
-                    : (provider.locationAssets.isEmpty
-                    ? 'No registered assets found at this location'
-                    : null),
+                items: provider.locations
+                    .map(
+                      (loc) => DropdownMenuItem<String>(
+                    value: loc.locationId,
+                    child: Text('${loc.name} (${loc.locationType})'),
+                  ),
+                )
+                    .toList(),
+                onChanged: (value) {
+                  setState(() {
+                    _selectedLocationId = value;
+                    _selectedAssetId = null;
+                  });
+                  provider.loadAssetsForLocation(value);
+                },
+                validator: (value) =>
+                value == null ? 'Please select a location' : null,
               ),
-              items: [
-                const DropdownMenuItem<String>(
-                  value: null,
-                  child: Text('None / General Facility Issue'),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                key: ValueKey(_selectedLocationId),
+                initialValue: _selectedAssetId,
+                decoration: InputDecoration(
+                  labelText: 'Affected Asset (Optional)',
+                  border: const OutlineInputBorder(),
+                  prefixIcon: const Icon(Icons.devices_other_outlined),
+                  helperText: _selectedLocationId == null
+                      ? 'Select a location first to view available assets'
+                      : (provider.locationAssets.isEmpty
+                      ? 'No registered assets found at this location'
+                      : null),
                 ),
-                ...provider.locationAssets.map(
-                      (asset) => DropdownMenuItem<String>(
-                    value: asset.assetId,
-                    child: Text('${asset.assetCode} - ${asset.assetName}'),
+                items: [
+                  const DropdownMenuItem<String>(
+                    value: null,
+                    child: Text('None / General Facility Issue'),
+                  ),
+                  ...provider.locationAssets.map(
+                        (asset) => DropdownMenuItem<String>(
+                      value: asset.assetId,
+                      child: Text('${asset.assetCode} - ${asset.assetName}'),
+                    ),
+                  ),
+                ],
+                onChanged: _selectedLocationId == null
+                    ? null
+                    : (value) {
+                  setState(() {
+                    _selectedAssetId = value;
+                  });
+                },
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _titleController,
+                decoration: const InputDecoration(
+                  labelText: 'Issue Title *',
+                  hintText: 'e.g., Air conditioner leaking water',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.title),
+                ),
+                textInputAction: TextInputAction.next,
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Please enter a short issue title';
+                  }
+                  if (value.trim().length < 5) {
+                    return 'Title must be at least 5 characters';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _descriptionController,
+                decoration: const InputDecoration(
+                  labelText: 'Detailed Description *',
+                  hintText: 'Describe the problem, severity, and exact spot...',
+                  border: OutlineInputBorder(),
+                  alignLabelWithHint: true,
+                ),
+                maxLines: 5,
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Please provide a detailed description';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                height: 48,
+                child: FilledButton.icon(
+                  onPressed: provider.isSubmitting ? null : _handleSubmit,
+                  icon: provider.isSubmitting
+                      ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                      : const Icon(Icons.send),
+                  label: Text(
+                    provider.isSubmitting ? 'Submitting...' : 'Submit Report',
                   ),
                 ),
-              ],
-              onChanged: _selectedLocationId == null
-                  ? null
-                  : (value) {
-                setState(() {
-                  _selectedAssetId = value;
-                });
-              },
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _titleController,
-              decoration: const InputDecoration(
-                labelText: 'Issue Title *',
-                hintText: 'e.g., Air conditioner leaking water',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.title),
               ),
-              textInputAction: TextInputAction.next,
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Please enter a short issue title';
-                }
-                if (value.trim().length < 5) {
-                  return 'Title must be at least 5 characters';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _descriptionController,
-              decoration: const InputDecoration(
-                labelText: 'Detailed Description *',
-                hintText: 'Describe the problem, severity, and exact spot...',
-                border: OutlineInputBorder(),
-                alignLabelWithHint: true,
-              ),
-              maxLines: 5,
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Please provide a detailed description';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 24),
-            SizedBox(
-              height: 48,
-              child: FilledButton.icon(
-                onPressed: provider.isSubmitting ? null : _handleSubmit,
-                icon: provider.isSubmitting
-                    ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-                    : const Icon(Icons.send),
-                label: Text(
-                  provider.isSubmitting ? 'Submitting...' : 'Submit Report',
-                ),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
