@@ -13,16 +13,16 @@ class EventRepository {
       final rows = await _supabase.from('maintenance_events').select().order('start_at');
       final db = await LocalDatabase().database;
       final batch = db.batch();
-      batch.delete('cached_events');
+      batch.delete('resource_events');
       for (final r in rows) {
-        batch.insert('cached_events', MaintenanceEvent.fromJson(r).toJson(),
+        batch.insert('resource_events', MaintenanceEvent.fromJson(r).toJson(),
             conflictAlgorithm: ConflictAlgorithm.replace);
       }
       await batch.commit(noResult: true);
       return rows.map(MaintenanceEvent.fromJson).toList();
     } catch (_) {
       final db = await LocalDatabase().database;
-      final rows = await db.query('cached_events', orderBy: 'start_at');
+      final rows = await db.query('resource_events', orderBy: 'start_at');
       return rows.map(MaintenanceEvent.fromJson).toList();
     }
   }

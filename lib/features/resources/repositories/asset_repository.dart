@@ -12,16 +12,16 @@ class AssetRepository {
       final rows = await _supabase.from('asset_categories').select().order('name');
       final db = await LocalDatabase().database;
       final batch = db.batch();
-      batch.delete('cached_asset_categories');
+      batch.delete('resource_asset_categories');
       for (final r in rows) {
-        batch.insert('cached_asset_categories', AssetCategory.fromJson(r).toJson(),
+        batch.insert('resource_asset_categories', AssetCategory.fromJson(r).toJson(),
             conflictAlgorithm: ConflictAlgorithm.replace);
       }
       await batch.commit(noResult: true);
       return rows.map(AssetCategory.fromJson).toList();
     } catch (_) {
       final db = await LocalDatabase().database;
-      final rows = await db.query('cached_asset_categories', orderBy: 'name');
+      final rows = await db.query('resource_asset_categories', orderBy: 'name');
       return rows.map(AssetCategory.fromJson).toList();
     }
   }
@@ -35,19 +35,19 @@ class AssetRepository {
       final db = await LocalDatabase().database;
       final batch = db.batch();
       if (locationId == null) {
-        batch.delete('cached_assets');
+        batch.delete('resource_assets');
       } else {
-        batch.delete('cached_assets', where: 'location_id = ?', whereArgs: [locationId]);
+        batch.delete('resource_assets', where: 'location_id = ?', whereArgs: [locationId]);
       }
       for (final r in rows) {
-        batch.insert('cached_assets', _toLocalRow(Asset.fromJson(r)),
+        batch.insert('resource_assets', _toLocalRow(Asset.fromJson(r)),
             conflictAlgorithm: ConflictAlgorithm.replace);
       }
       await batch.commit(noResult: true);
       return rows.map(Asset.fromJson).toList();
     } catch (_) {
       final db = await LocalDatabase().database;
-      final rows = await db.query('cached_assets',
+      final rows = await db.query('resource_assets',
           where: locationId == null ? 'is_deleted = 0' : 'is_deleted = 0 AND location_id = ?',
           whereArgs: locationId == null ? null : [locationId],
           orderBy: 'asset_code');

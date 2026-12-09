@@ -5,20 +5,20 @@ import 'package:sqflite/sqflite.dart';
 /// These are shared reference data, so no user_id column is needed.
 Future<void> createResourceTables(Database db) async {
   await db.execute('''
-    CREATE TABLE cached_campuses (
+    CREATE TABLE resource_campuses (
       campus_id TEXT PRIMARY KEY,
       campus_name TEXT NOT NULL,
       address TEXT,
       status TEXT NOT NULL
     )''');
   await db.execute('''
-    CREATE TABLE cached_asset_categories (
+    CREATE TABLE resource_asset_categories (
       asset_category_id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
       description TEXT
     )''');
   await db.execute('''
-    CREATE TABLE cached_locations (
+    CREATE TABLE resource_locations (
       location_id TEXT PRIMARY KEY,
       campus_id TEXT NOT NULL,
       parent_location_id TEXT,
@@ -27,7 +27,7 @@ Future<void> createResourceTables(Database db) async {
       status TEXT NOT NULL
     )''');
   await db.execute('''
-    CREATE TABLE cached_assets (
+    CREATE TABLE resource_assets (
       asset_id TEXT PRIMARY KEY,
       asset_code TEXT NOT NULL,
       asset_name TEXT NOT NULL,
@@ -39,7 +39,7 @@ Future<void> createResourceTables(Database db) async {
       registered_at TEXT NOT NULL
     )''');
   await db.execute('''
-    CREATE TABLE cached_events (
+    CREATE TABLE resource_events (
       event_id TEXT PRIMARY KEY,
       title TEXT NOT NULL,
       event_category TEXT NOT NULL,

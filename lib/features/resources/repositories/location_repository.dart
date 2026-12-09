@@ -14,16 +14,16 @@ class LocationRepository {
       final rows = await _supabase.from('campuses').select().order('campus_name');
       final db = await LocalDatabase().database;
       final batch = db.batch();
-      batch.delete('cached_campuses');
+      batch.delete('resource_campuses');
       for (final r in rows) {
-        batch.insert('cached_campuses', Campus.fromJson(r).toJson(),
+        batch.insert('resource_campuses', Campus.fromJson(r).toJson(),
             conflictAlgorithm: ConflictAlgorithm.replace);
       }
       await batch.commit(noResult: true);
       return rows.map(Campus.fromJson).toList();
     } catch (_) {
       final db = await LocalDatabase().database;
-      final rows = await db.query('cached_campuses', orderBy: 'campus_name');
+      final rows = await db.query('resource_campuses', orderBy: 'campus_name');
       return rows.map(Campus.fromJson).toList();
     }
   }
@@ -38,16 +38,16 @@ class LocationRepository {
           .order('name');
       final db = await LocalDatabase().database;
       final batch = db.batch();
-      batch.delete('cached_locations', where: 'campus_id = ?', whereArgs: [campusId]);
+      batch.delete('resource_locations', where: 'campus_id = ?', whereArgs: [campusId]);
       for (final r in rows) {
-        batch.insert('cached_locations', Location.fromJson(r).toJson(),
+        batch.insert('resource_locations', Location.fromJson(r).toJson(),
             conflictAlgorithm: ConflictAlgorithm.replace);
       }
       await batch.commit(noResult: true);
       return rows.map(Location.fromJson).toList();
     } catch (_) {
       final db = await LocalDatabase().database;
-      final rows = await db.query('cached_locations',
+      final rows = await db.query('resource_locations',
           where: 'campus_id = ?', whereArgs: [campusId], orderBy: 'name');
       return rows.map(Location.fromJson).toList();
     }
