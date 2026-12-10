@@ -46,6 +46,21 @@ class EventRepository {
     } catch (_) {}
   }
 
+  /// Work orders created from this event, newest first (read-only for M2).
+  /// Returns an empty list when the table cannot be read.
+  Future<List<Map<String, dynamic>>> getWorkOrdersForEvent(String eventId) async {
+    try {
+      final rows = await _supabase
+          .from('work_orders')
+          .select('work_order_code, status')
+          .eq('event_id', eventId)
+          .order('created_at', ascending: false);
+      return List<Map<String, dynamic>>.from(rows);
+    } catch (_) {
+      return [];
+    }
+  }
+
   Future<void> createEvent({
     required String title,
     required String category,
