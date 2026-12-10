@@ -6,10 +6,11 @@ import 'package:tarfix/features/reporting/models/reporting_models.dart';
 import 'package:tarfix/features/reporting/providers/reporting_provider.dart';
 import 'package:tarfix/features/reporting/screens/create_report_screen.dart';
 import 'package:tarfix/features/reporting/screens/drafts_screen.dart';
+import 'package:tarfix/features/reporting/screens/location_asset_browser_screen.dart';
 import 'package:tarfix/features/reporting/screens/notifications_screen.dart';
 import 'package:tarfix/features/reporting/screens/report_detail_screen.dart';
 
-// Main dashboard for Reporters to view, filter, sync, and create reports.
+// Main dashboard for Reporters to view, filter, sync, browse resources, and create reports.
 class ReporterHomeScreen extends StatefulWidget {
   final String? reporterId;
   final VoidCallback? onSignOut;
@@ -102,6 +103,19 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
         appBar: AppBar(
           title: const Text('TARFix - My Reports'),
           actions: [
+            IconButton(
+              tooltip: 'Browse Locations & Assets',
+              icon: const Icon(Icons.travel_explore),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => LocationAssetBrowserScreen(
+                      userId: _effectiveReporterId,
+                    ),
+                  ),
+                );
+              },
+            ),
             IconButton(
               tooltip: 'Saved Drafts',
               icon: Badge(
@@ -235,7 +249,11 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
                   itemCount: filteredReports.length,
                   itemBuilder: (context, index) {
                     final report = filteredReports[index];
-                    return _buildReportCard(context, report);
+                    return _buildReportCard(
+                      context,
+                      provider,
+                      report,
+                    );
                   },
                 ),
               ),
@@ -272,11 +290,19 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
     );
   }
 
-  Widget _buildReportCard(BuildContext context, MaintenanceReport report) {
+  Widget _buildReportCard(
+      BuildContext context,
+      ReportingProvider provider,
+      MaintenanceReport report,
+      ) {
     final statusColor = _statusColor(report.currentStatus);
     final formattedDate =
     DateFormat('dd MMM yyyy, HH:mm').format(report.reportedAt.toLocal());
     final isUnsynced = report.syncStatus != 'synced';
+    final locationDisplay = provider.resolveLocationPath(
+      report.locationId,
+      fallbackName: report.locationName,
+    );
 
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 6),
@@ -373,7 +399,7 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
                   const SizedBox(width: 4),
                   Expanded(
                     child: Text(
-                      report.locationName ?? 'Location recorded',
+                      locationDisplay,
                       style: Theme.of(context).textTheme.bodySmall,
                       overflow: TextOverflow.ellipsis,
                     ),

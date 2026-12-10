@@ -3,8 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tarfix/features/reporting/models/reporting_models.dart';
 import 'package:tarfix/features/reporting/providers/reporting_provider.dart';
+import 'package:tarfix/features/reporting/screens/create_report_screen.dart';
 
-// Displays full report details, status timeline, and cancel/reopen actions.
+// Displays full report details, status timeline, and edit/cancel/reopen actions.
 class ReportDetailScreen extends StatefulWidget {
   final String reportId;
   final String userId;
@@ -24,7 +25,13 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<ReportingProvider>().loadReportHistory(widget.reportId);
+      final provider = context.read<ReportingProvider>();
+      provider.loadReportHistory(widget.reportId, userId: widget.userId);
+      final matches =
+      provider.reports.where((r) => r.reportId == widget.reportId).toList();
+      if (matches.isNotEmpty) {
+        provider.checkWorkOrderLock(matches.first);
+      }
     });
   }
 
@@ -142,6 +149,13 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
 
     final report = matchingReports.first;
     final dateFormat = DateFormat('dd MMM yyyy, HH:mm');
+    final hasWorkOrder = provider.hasWorkOrderLock(report.reportId);
+    final canEditOrCancel =
+        report.currentStatus == 'pending' && !hasWorkOrder && !provider.isCheckingWorkOrder;
+    final locationDisplay = provider.resolveLocationPath(
+      report.locationId,
+      fallbackName: report.locationName,
+    );
 
     return _withMaterialLocalizations(
       Scaffold(
@@ -157,16 +171,25 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
                       children: [
                         Chip(
                           label: Text(_formatStatusLabel(report.currentStatus)),
                         ),
-                        const SizedBox(width: 8),
                         Chip(
                           label: Text(
                               'Priority: ${_formatStatusLabel(report.priority)}'),
                         ),
+                        if (report.syncStatus != 'synced')
+                          Chip(
+                            backgroundColor: Colors.amber.shade100,
+                            label: Text(
+                              'Pending Sync',
+                              style: TextStyle(color: Colors.amber.shade900),
+                            ),
+                          ),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -185,7 +208,7 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                     _buildInfoRow(
                       Icons.location_on_outlined,
                       'Location',
-                      report.locationName ?? report.locationId,
+                      locationDisplay,
                     ),
                     if (report.assetId != null)
                       _buildInfoRow(
@@ -195,7 +218,9 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                       ),
                     _buildInfoRow(
                       Icons.access_time,
-                      'Submitted At',
+                      report.syncStatus != 'synced'
+                          ? 'Saved Locally'
+                          : 'Submitted At',
                       dateFormat.format(report.reportedAt.toLocal()),
                     ),
                     if (report.resolvedAt != null)
@@ -218,20 +243,56 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            if (report.currentStatus == 'pending')
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.red.shade700,
-                  side: BorderSide(color: Colors.red.shade700),
+            if (report.currentStatus == 'pending' && hasWorkOrder)
+              Card(
+                color: Colors.blueGrey.shade50,
+                child: const ListTile(
+                  leading: Icon(Icons.lock_outline),
+                  title: Text('Report Locked for Processing'),
+                  subtitle: Text(
+                    'A WorkOrder has already been created for this report. Editing and cancellation are disabled.',
+                  ),
                 ),
-                onPressed: provider.isSubmitting
-                    ? null
-                    : () => _showTransitionDialog(
-                  report: report,
-                  isCancel: true,
-                ),
-                icon: const Icon(Icons.cancel_outlined),
-                label: const Text('Cancel Report'),
+              ),
+            if (report.currentStatus == 'pending' && !hasWorkOrder)
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      onPressed: (!canEditOrCancel || provider.isSubmitting)
+                          ? null
+                          : () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => CreateReportScreen(
+                              reporterId: widget.userId,
+                              editingReport: report,
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.edit_outlined),
+                      label: const Text('Edit Report'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.red.shade700,
+                        side: BorderSide(color: Colors.red.shade700),
+                      ),
+                      onPressed: (!canEditOrCancel || provider.isSubmitting)
+                          ? null
+                          : () => _showTransitionDialog(
+                        report: report,
+                        isCancel: true,
+                      ),
+                      icon: const Icon(Icons.cancel_outlined),
+                      label: const Text('Cancel Report'),
+                    ),
+                  ),
+                ],
               ),
             if (report.currentStatus == 'resolved')
               FilledButton.icon(
