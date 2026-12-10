@@ -5,7 +5,7 @@ import 'package:tarfix/features/reporting/providers/reporting_provider.dart';
 import 'package:tarfix/features/reporting/screens/report_detail_screen.dart';
 import 'package:tarfix/features/reporting/widgets/reporting_ui.dart';
 
-// Polished personal notification inbox with offline SQLite fallback.
+// Polished personal notification inbox with offline SQLite fallback and dynamic theming.
 class NotificationsScreen extends StatefulWidget {
   final String userId;
 
@@ -34,24 +34,25 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     return ReportingUi.withLocalizations(
       Scaffold(
-        backgroundColor: ReportingColors.background,
+        backgroundColor: ReportingTheme.background,
         appBar: AppBar(
-          backgroundColor: ReportingColors.surface,
+          backgroundColor: ReportingTheme.surface,
+          foregroundColor: ReportingTheme.textPrimary,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
-          title: const Text(
+          title: Text(
             'Notifications',
             style: TextStyle(
               fontWeight: FontWeight.w700,
-              color: ReportingColors.textPrimary,
+              color: ReportingTheme.textPrimary,
             ),
           ),
           actions: [
             IconButton(
               tooltip: 'Refresh Notifications',
-              icon: const Icon(
+              icon: Icon(
                 Icons.refresh_rounded,
-                color: ReportingColors.textPrimary,
+                color: ReportingTheme.textPrimary,
               ),
               onPressed: provider.isLoading
                   ? null
@@ -61,11 +62,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ],
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(1),
-            child: Container(height: 1, color: ReportingColors.border),
+            child: Container(height: 1, color: ReportingTheme.border),
           ),
         ),
         body: RefreshIndicator(
-          color: ReportingColors.primary,
+          color: ReportingTheme.primary,
           onRefresh: () => provider.loadNotifications(widget.userId),
           child: provider.notifications.isEmpty
               ? ListView(
@@ -94,11 +95,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 margin: const EdgeInsets.only(bottom: 10),
                 decoration: ReportingUi.cardDecoration(
                   color: item.isRead
-                      ? ReportingColors.surface
-                      : ReportingColors.primarySoft,
+                      ? ReportingTheme.surface
+                      : ReportingTheme.primarySoft,
                   borderColor: item.isRead
-                      ? ReportingColors.border
-                      : ReportingColors.primary.withValues(alpha: 0.28),
+                      ? ReportingTheme.border
+                      : ReportingTheme.primary.withValues(alpha: 0.35),
                   radius: 16,
                 ),
                 child: ClipRRect(
@@ -135,9 +136,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                               height: 40,
                               decoration: BoxDecoration(
                                 color: item.isRead
-                                    ? ReportingColors.background
-                                    : ReportingColors.primary
-                                    .withValues(alpha: 0.14),
+                                    ? ReportingTheme.background
+                                    : ReportingTheme.primary
+                                    .withValues(alpha: 0.16),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Icon(
@@ -146,8 +147,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                     : Icons.notifications_active_rounded,
                                 size: 20,
                                 color: item.isRead
-                                    ? ReportingColors.textSecondary
-                                    : ReportingColors.primary,
+                                    ? ReportingTheme.textSecondary
+                                    : ReportingTheme.primary,
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -166,7 +167,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                             fontWeight: item.isRead
                                                 ? FontWeight.w600
                                                 : FontWeight.w700,
-                                            color: ReportingColors
+                                            color: ReportingTheme
                                                 .textPrimary,
                                           ),
                                         ),
@@ -178,9 +179,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                           margin: const EdgeInsets.only(
                                             left: 8,
                                           ),
-                                          decoration: const BoxDecoration(
-                                            color:
-                                            ReportingColors.primary,
+                                          decoration: BoxDecoration(
+                                            color: ReportingTheme.primary,
                                             shape: BoxShape.circle,
                                           ),
                                         ),
@@ -189,11 +189,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                   const SizedBox(height: 5),
                                   Text(
                                     item.message,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 13,
                                       height: 1.4,
-                                      color:
-                                      ReportingColors.textSecondary,
+                                      color: ReportingTheme.textSecondary,
                                     ),
                                   ),
                                   const SizedBox(height: 8),
@@ -201,21 +200,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                     children: [
                                       Text(
                                         formattedDate,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 11.5,
-                                          color: ReportingColors
+                                          color: ReportingTheme
                                               .textSecondary,
                                         ),
                                       ),
                                       if (hasLinkedReport) ...[
                                         const Spacer(),
-                                        const Text(
+                                        Text(
                                           'View Report >',
                                           style: TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w600,
-                                            color:
-                                            ReportingColors.primary,
+                                            color: ReportingTheme.primary,
                                           ),
                                         ),
                                       ],

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import 'package:tarfix/features/reporting/models/reporting_models.dart';
 import 'package:tarfix/features/reporting/repositories/reporting_repository.dart';
+import 'package:tarfix/features/reporting/widgets/reporting_ui.dart';
 
 // Helper container holding resolved Building -> Floor -> Room IDs for a location.
 class ResolvedLocationHierarchy {
@@ -25,7 +26,19 @@ class ReportingProvider extends ChangeNotifier {
     ReportingRepository? repository,
     Uuid? uuid,
   })  : _repository = repository ?? ReportingRepository(),
-        _uuid = uuid ?? const Uuid();
+        _uuid = uuid ?? const Uuid() {
+    ReportingAccessibility.instance.addListener(_onAccessibilityChanged);
+  }
+
+  void _onAccessibilityChanged() {
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    ReportingAccessibility.instance.removeListener(_onAccessibilityChanged);
+    super.dispose();
+  }
 
   List<MaintenanceReport> _reports = [];
   List<IssueCategoryItem> _categories = [];
@@ -90,6 +103,7 @@ class ReportingProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
+      await ReportingAccessibility.instance.load();
       await _repository.syncLookupData(userId: reporterId);
       _categories = await _repository.getIssueCategories(userId: reporterId);
       _locations = await _repository.getActiveLocations(userId: reporterId);

@@ -33,25 +33,37 @@ class _DraftsScreenState extends State<DraftsScreen> {
       context: context,
       builder: (dialogContext) => ReportingUi.withLocalizations(
         AlertDialog(
+          backgroundColor: ReportingTheme.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
+            side: BorderSide(
+              color: ReportingTheme.border,
+              width: ReportingTheme.borderWidth,
+            ),
           ),
-          title: const Text(
+          title: Text(
             'Delete Draft',
-            style: TextStyle(fontWeight: FontWeight.w700),
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: ReportingTheme.textPrimary,
+            ),
           ),
-          content: const Text(
+          content: Text(
             'Remove this locally saved draft permanently?',
-            style: TextStyle(color: ReportingColors.textSecondary),
+            style: TextStyle(color: ReportingTheme.textSecondary),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancel'),
+              child: Text(
+                'Cancel',
+                style: TextStyle(color: ReportingTheme.textSecondary),
+              ),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xFFDC2626),
+                foregroundColor: Colors.white,
               ),
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text('Delete'),
@@ -72,24 +84,28 @@ class _DraftsScreenState extends State<DraftsScreen> {
   Widget build(BuildContext context) {
     final provider = context.watch<ReportingProvider>();
     final dateFormat = DateFormat('dd MMM yyyy, HH:mm');
+    final isDark = ReportingAccessibility.instance.isDarkMode;
+    final stripColor =
+    isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706);
 
     return ReportingUi.withLocalizations(
       Scaffold(
-        backgroundColor: ReportingColors.background,
+        backgroundColor: ReportingTheme.background,
         appBar: AppBar(
-          backgroundColor: ReportingColors.surface,
+          backgroundColor: ReportingTheme.surface,
+          foregroundColor: ReportingTheme.textPrimary,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
-          title: const Text(
+          title: Text(
             'Saved Drafts',
             style: TextStyle(
               fontWeight: FontWeight.w700,
-              color: ReportingColors.textPrimary,
+              color: ReportingTheme.textPrimary,
             ),
           ),
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(1),
-            child: Container(height: 1, color: ReportingColors.border),
+            child: Container(height: 1, color: ReportingTheme.border),
           ),
         ),
         body: provider.drafts.isEmpty
@@ -136,10 +152,7 @@ class _DraftsScreenState extends State<DraftsScreen> {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Container(
-                            width: 4,
-                            color: const Color(0xFFD97706),
-                          ),
+                          Container(width: 4, color: stripColor),
                           Expanded(
                             child: Padding(
                               padding: const EdgeInsets.all(14),
@@ -156,17 +169,16 @@ class _DraftsScreenState extends State<DraftsScreen> {
                                           vertical: 3,
                                         ),
                                         decoration: BoxDecoration(
-                                          color:
-                                          ReportingColors.warningBg,
+                                          color: ReportingTheme.warningBg,
                                           borderRadius:
                                           BorderRadius.circular(12),
                                         ),
-                                        child: const Text(
+                                        child: Text(
                                           'Local Draft',
                                           style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.w700,
-                                            color: ReportingColors
+                                            color: ReportingTheme
                                                 .warningText,
                                           ),
                                         ),
@@ -177,10 +189,10 @@ class _DraftsScreenState extends State<DraftsScreen> {
                                         constraints:
                                         const BoxConstraints(),
                                         padding: const EdgeInsets.all(4),
-                                        icon: const Icon(
+                                        icon: Icon(
                                           Icons.delete_outline_rounded,
                                           size: 20,
-                                          color: ReportingColors
+                                          color: ReportingTheme
                                               .textSecondary,
                                         ),
                                         onPressed: () =>
@@ -193,10 +205,10 @@ class _DraftsScreenState extends State<DraftsScreen> {
                                     title,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w700,
-                                      color: ReportingColors.textPrimary,
+                                      color: ReportingTheme.textPrimary,
                                     ),
                                   ),
                                   if (draft.description.isNotEmpty) ...[
@@ -205,10 +217,10 @@ class _DraftsScreenState extends State<DraftsScreen> {
                                       draft.description,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 13,
                                         color:
-                                        ReportingColors.textSecondary,
+                                        ReportingTheme.textSecondary,
                                       ),
                                     ),
                                   ],
@@ -216,10 +228,10 @@ class _DraftsScreenState extends State<DraftsScreen> {
                                     const SizedBox(height: 8),
                                     Row(
                                       children: [
-                                        const Icon(
+                                        Icon(
                                           Icons.location_on_outlined,
                                           size: 14,
-                                          color: ReportingColors
+                                          color: ReportingTheme
                                               .textSecondary,
                                         ),
                                         const SizedBox(width: 4),
@@ -229,9 +241,9 @@ class _DraftsScreenState extends State<DraftsScreen> {
                                             maxLines: 1,
                                             overflow:
                                             TextOverflow.ellipsis,
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 12,
-                                              color: ReportingColors
+                                              color: ReportingTheme
                                                   .textSecondary,
                                             ),
                                           ),
@@ -242,28 +254,28 @@ class _DraftsScreenState extends State<DraftsScreen> {
                                   const SizedBox(height: 10),
                                   Row(
                                     children: [
-                                      const Icon(
+                                      Icon(
                                         Icons.schedule_rounded,
                                         size: 13,
                                         color:
-                                        ReportingColors.textSecondary,
+                                        ReportingTheme.textSecondary,
                                       ),
                                       const SizedBox(width: 4),
                                       Text(
                                         'Saved $updated',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 11.5,
-                                          color: ReportingColors
+                                          color: ReportingTheme
                                               .textSecondary,
                                         ),
                                       ),
                                       const Spacer(),
-                                      const Text(
+                                      Text(
                                         'Tap to resume >',
                                         style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w600,
-                                          color: ReportingColors.primary,
+                                          color: ReportingTheme.primary,
                                         ),
                                       ),
                                     ],

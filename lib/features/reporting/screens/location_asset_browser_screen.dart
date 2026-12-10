@@ -46,15 +46,16 @@ class _LocationAssetBrowserScreenState
   }
 
   Color _conditionColor(String condition) {
+    final isDark = ReportingAccessibility.instance.isDarkMode;
     switch (condition.toLowerCase()) {
       case 'good':
-        return const Color(0xFF059669);
+        return isDark ? const Color(0xFF34D399) : const Color(0xFF059669);
       case 'fair':
-        return const Color(0xFFD97706);
+        return isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706);
       case 'poor':
-        return const Color(0xFFDC2626);
+        return isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626);
       default:
-        return const Color(0xFF64748B);
+        return isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
     }
   }
 
@@ -81,24 +82,25 @@ class _LocationAssetBrowserScreenState
       DefaultTabController(
         length: 2,
         child: Scaffold(
-          backgroundColor: ReportingColors.background,
+          backgroundColor: ReportingTheme.background,
           appBar: AppBar(
-            backgroundColor: ReportingColors.surface,
+            backgroundColor: ReportingTheme.surface,
+            foregroundColor: ReportingTheme.textPrimary,
             surfaceTintColor: Colors.transparent,
             elevation: 0,
-            title: const Text(
+            title: Text(
               'Explore Campus',
               style: TextStyle(
                 fontWeight: FontWeight.w700,
-                color: ReportingColors.textPrimary,
+                color: ReportingTheme.textPrimary,
               ),
             ),
             actions: [
               IconButton(
                 tooltip: 'Refresh Data',
-                icon: const Icon(
+                icon: Icon(
                   Icons.refresh_rounded,
-                  color: ReportingColors.textPrimary,
+                  color: ReportingTheme.textPrimary,
                 ),
                 onPressed: provider.isLoading
                     ? null
@@ -106,13 +108,15 @@ class _LocationAssetBrowserScreenState
               ),
               const SizedBox(width: 4),
             ],
-            bottom: const TabBar(
-              labelColor: ReportingColors.primary,
-              unselectedLabelColor: ReportingColors.textSecondary,
-              indicatorColor: ReportingColors.primary,
+            bottom: TabBar(
+              labelColor: ReportingTheme.primary,
+              unselectedLabelColor: ReportingTheme.textSecondary,
+              indicatorColor: ReportingTheme.primary,
               indicatorWeight: 2.5,
-              labelStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-              tabs: [
+              dividerColor: ReportingTheme.border,
+              labelStyle:
+              const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              tabs: const [
                 Tab(
                   icon: Icon(Icons.account_tree_outlined, size: 20),
                   text: 'Locations',
@@ -154,10 +158,10 @@ class _LocationAssetBrowserScreenState
         // Breadcrumb bar
         Container(
           width: double.infinity,
-          decoration: const BoxDecoration(
-            color: ReportingColors.surface,
+          decoration: BoxDecoration(
+            color: ReportingTheme.surface,
             border: Border(
-              bottom: BorderSide(color: ReportingColors.border),
+              bottom: BorderSide(color: ReportingTheme.border),
             ),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -178,12 +182,12 @@ class _LocationAssetBrowserScreenState
                   },
                 ),
                 for (int i = 0; i < _navigationStack.length; i++) ...[
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 4),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: Icon(
                       Icons.chevron_right_rounded,
                       size: 18,
-                      color: ReportingColors.textSecondary,
+                      color: ReportingTheme.textSecondary,
                     ),
                   ),
                   _buildBreadcrumbPill(
@@ -212,8 +216,8 @@ class _LocationAssetBrowserScreenState
             child: Container(
               padding: const EdgeInsets.all(14),
               decoration: ReportingUi.cardDecoration(
-                color: ReportingColors.primarySoft,
-                borderColor: ReportingColors.primary.withValues(alpha: 0.25),
+                color: ReportingTheme.primarySoft,
+                borderColor: ReportingTheme.primary.withValues(alpha: 0.35),
                 radius: 16,
               ),
               child: Row(
@@ -222,7 +226,7 @@ class _LocationAssetBrowserScreenState
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: ReportingColors.primary,
+                      color: ReportingTheme.buttonPrimary,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
@@ -238,18 +242,18 @@ class _LocationAssetBrowserScreenState
                       children: [
                         Text(
                           currentLocation.name,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
-                            color: ReportingColors.primaryDark,
+                            color: ReportingTheme.primaryDark,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           'Level: ${ReportingUi.formatLabel(currentLocation.locationType)}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: ReportingColors.primary,
+                            color: ReportingTheme.primary,
                           ),
                         ),
                       ],
@@ -257,7 +261,8 @@ class _LocationAssetBrowserScreenState
                   ),
                   FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: ReportingColors.primary,
+                      backgroundColor: ReportingTheme.buttonPrimary,
+                      foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 8,
@@ -289,11 +294,11 @@ class _LocationAssetBrowserScreenState
                   currentLocation == null
                       ? 'BUILDINGS (${visibleLocations.length})'
                       : 'SUB-LOCATIONS (${visibleLocations.length})',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.7,
-                    color: ReportingColors.textSecondary,
+                    color: ReportingTheme.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -324,12 +329,12 @@ class _LocationAssetBrowserScreenState
                                 width: 42,
                                 height: 42,
                                 decoration: BoxDecoration(
-                                  color: ReportingColors.primarySoft,
+                                  color: ReportingTheme.primarySoft,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Icon(
                                   _locationIcon(loc.locationType),
-                                  color: ReportingColors.primary,
+                                  color: ReportingTheme.primary,
                                   size: 20,
                                 ),
                               ),
@@ -340,18 +345,18 @@ class _LocationAssetBrowserScreenState
                                   children: [
                                     Text(
                                       loc.name,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 15,
                                         fontWeight: FontWeight.w700,
-                                        color: ReportingColors.textPrimary,
+                                        color: ReportingTheme.textPrimary,
                                       ),
                                     ),
                                     const SizedBox(height: 3),
                                     Text(
                                       '${ReportingUi.formatLabel(loc.locationType)} • $childCount sub-area(s) • $assetCount asset(s)',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 12,
-                                        color: ReportingColors.textSecondary,
+                                        color: ReportingTheme.textSecondary,
                                       ),
                                     ),
                                   ],
@@ -359,17 +364,17 @@ class _LocationAssetBrowserScreenState
                               ),
                               IconButton(
                                 tooltip: 'Report issue at ${loc.name}',
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.add_circle_outline_rounded,
-                                  color: ReportingColors.primary,
+                                  color: ReportingTheme.primary,
                                 ),
                                 onPressed: () => _openReportWithTarget(
                                   locationId: loc.locationId,
                                 ),
                               ),
-                              const Icon(
+                              Icon(
                                 Icons.chevron_right_rounded,
-                                color: ReportingColors.textSecondary,
+                                color: ReportingTheme.textSecondary,
                               ),
                             ],
                           ),
@@ -382,17 +387,18 @@ class _LocationAssetBrowserScreenState
                 ReportingUi.emptyState(
                   icon: Icons.apartment_rounded,
                   title: 'No campus locations cached',
-                  subtitle: 'Tap refresh when online to load campus buildings and rooms.',
+                  subtitle:
+                  'Tap refresh when online to load campus buildings and rooms.',
                 ),
               if (currentLocation != null) ...[
                 const SizedBox(height: 12),
                 Text(
                   'REGISTERED ASSETS HERE (${assetsHere.length})',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.7,
-                    color: ReportingColors.textSecondary,
+                    color: ReportingTheme.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -400,19 +406,19 @@ class _LocationAssetBrowserScreenState
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: ReportingUi.cardDecoration(radius: 14),
-                    child: const Row(
+                    child: Row(
                       children: [
                         Icon(
                           Icons.info_outline_rounded,
-                          color: ReportingColors.textSecondary,
+                          color: ReportingTheme.textSecondary,
                         ),
-                        SizedBox(width: 10),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             'No registered assets directly at this level.',
                             style: TextStyle(
                               fontSize: 13,
-                              color: ReportingColors.textSecondary,
+                              color: ReportingTheme.textSecondary,
                             ),
                           ),
                         ),
@@ -447,13 +453,13 @@ class _LocationAssetBrowserScreenState
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
           color: isActive
-              ? ReportingColors.primarySoft
-              : ReportingColors.background,
+              ? ReportingTheme.primarySoft
+              : ReportingTheme.background,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isActive
-                ? ReportingColors.primary.withValues(alpha: 0.3)
-                : ReportingColors.border,
+                ? ReportingTheme.primary.withValues(alpha: 0.4)
+                : ReportingTheme.border,
           ),
         ),
         child: Row(
@@ -464,8 +470,8 @@ class _LocationAssetBrowserScreenState
                 icon,
                 size: 14,
                 color: isActive
-                    ? ReportingColors.primary
-                    : ReportingColors.textSecondary,
+                    ? ReportingTheme.primary
+                    : ReportingTheme.textSecondary,
               ),
               const SizedBox(width: 5),
             ],
@@ -475,8 +481,8 @@ class _LocationAssetBrowserScreenState
                 fontSize: 12,
                 fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
                 color: isActive
-                    ? ReportingColors.primary
-                    : ReportingColors.textSecondary,
+                    ? ReportingTheme.primary
+                    : ReportingTheme.textSecondary,
               ),
             ),
           ],
@@ -507,17 +513,22 @@ class _LocationAssetBrowserScreenState
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
           child: TextField(
             controller: _assetSearchController,
+            style: TextStyle(color: ReportingTheme.textPrimary),
             decoration: InputDecoration(
               hintText: 'Search by asset code, name, or room...',
+              hintStyle: TextStyle(color: ReportingTheme.textSecondary),
               filled: true,
-              fillColor: ReportingColors.surface,
-              prefixIcon: const Icon(
+              fillColor: ReportingTheme.surface,
+              prefixIcon: Icon(
                 Icons.search_rounded,
-                color: ReportingColors.primary,
+                color: ReportingTheme.primary,
               ),
               suffixIcon: _assetQuery.isNotEmpty
                   ? IconButton(
-                icon: const Icon(Icons.clear_rounded),
+                icon: Icon(
+                  Icons.clear_rounded,
+                  color: ReportingTheme.textSecondary,
+                ),
                 onPressed: () {
                   _assetSearchController.clear();
                   setState(() {
@@ -530,17 +541,23 @@ class _LocationAssetBrowserScreenState
               const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: ReportingColors.border),
+                borderSide: BorderSide(
+                  color: ReportingTheme.border,
+                  width: ReportingTheme.borderWidth,
+                ),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: ReportingColors.border),
+                borderSide: BorderSide(
+                  color: ReportingTheme.border,
+                  width: ReportingTheme.borderWidth,
+                ),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(
-                  color: ReportingColors.primary,
-                  width: 1.5,
+                borderSide: BorderSide(
+                  color: ReportingTheme.primary,
+                  width: 1.6,
                 ),
               ),
             ),
@@ -572,7 +589,8 @@ class _LocationAssetBrowserScreenState
             child: ReportingUi.emptyState(
               icon: Icons.devices_other_outlined,
               title: 'No matching assets found',
-              subtitle: 'Try adjusting your search keywords or condition filter.',
+              subtitle:
+              'Try adjusting your search keywords or condition filter.',
             ),
           )
               : ListView.builder(
@@ -596,15 +614,16 @@ class _LocationAssetBrowserScreenState
       label: Text(label),
       selected: isSelected,
       showCheckmark: false,
-      selectedColor: ReportingColors.primary,
-      backgroundColor: ReportingColors.surface,
+      selectedColor: ReportingTheme.buttonPrimary,
+      backgroundColor: ReportingTheme.surface,
       side: BorderSide(
-        color: isSelected ? ReportingColors.primary : ReportingColors.border,
+        color:
+        isSelected ? ReportingTheme.buttonPrimary : ReportingTheme.border,
       ),
       labelStyle: TextStyle(
         fontSize: 12.5,
         fontWeight: FontWeight.w600,
-        color: isSelected ? Colors.white : ReportingColors.textSecondary,
+        color: isSelected ? Colors.white : ReportingTheme.textSecondary,
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       onSelected: (_) {
@@ -648,15 +667,15 @@ class _LocationAssetBrowserScreenState
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: ReportingColors.background,
+                              color: ReportingTheme.background,
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
                               asset.assetCode,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
-                                color: ReportingColors.textSecondary,
+                                color: ReportingTheme.textSecondary,
                               ),
                             ),
                           ),
@@ -667,7 +686,7 @@ class _LocationAssetBrowserScreenState
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: condColor.withValues(alpha: 0.12),
+                              color: condColor.withValues(alpha: 0.14),
                               borderRadius: BorderRadius.circular(14),
                             ),
                             child: Text(
@@ -684,28 +703,28 @@ class _LocationAssetBrowserScreenState
                       const SizedBox(height: 8),
                       Text(
                         asset.assetName,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
-                          color: ReportingColors.textPrimary,
+                          color: ReportingTheme.textPrimary,
                         ),
                       ),
                       if (showLocation) ...[
                         const SizedBox(height: 6),
                         Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.location_on_outlined,
                               size: 14,
-                              color: ReportingColors.textSecondary,
+                              color: ReportingTheme.textSecondary,
                             ),
                             const SizedBox(width: 4),
                             Expanded(
                               child: Text(
                                 locPath,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12.5,
-                                  color: ReportingColors.textSecondary,
+                                  color: ReportingTheme.textSecondary,
                                 ),
                               ),
                             ),
@@ -717,16 +736,16 @@ class _LocationAssetBrowserScreenState
                         children: [
                           Text(
                             'Status: ${ReportingUi.formatLabel(asset.lifecycleStatus)}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: ReportingColors.textSecondary,
+                              color: ReportingTheme.textSecondary,
                             ),
                           ),
                           const Spacer(),
                           TextButton.icon(
                             style: TextButton.styleFrom(
-                              foregroundColor: ReportingColors.primary,
-                              backgroundColor: ReportingColors.primarySoft,
+                              foregroundColor: ReportingTheme.primary,
+                              backgroundColor: ReportingTheme.primarySoft,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,
                                 vertical: 6,
