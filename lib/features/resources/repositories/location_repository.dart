@@ -53,6 +53,30 @@ class LocationRepository {
     }
   }
 
+  /// Every active location of every campus (for pickers such as the asset form).
+  Future<List<Location>> getAllLocations() async {
+    try {
+      final rows = await _supabase
+          .from('locations')
+          .select()
+          .eq('status', 'active')
+          .order('name');
+      final db = await LocalDatabase().database;
+      final batch = db.batch();
+      for (final r in rows) {
+        batch.insert('resource_locations', Location.fromJson(r).toJson(),
+            conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      await batch.commit(noResult: true);
+      return rows.map(Location.fromJson).toList();
+    } catch (_) {
+      final db = await LocalDatabase().database;
+      final rows = await db.query('resource_locations',
+          where: "status = 'active'", orderBy: 'name');
+      return rows.map(Location.fromJson).toList();
+    }
+  }
+
   /// Throws on failure (RLS, trigger or network) so the UI can show the real error.
   Future<void> addLocation({
     required String campusId,

@@ -1,17 +1,24 @@
 import 'package:flutter/foundation.dart';
 import '../models/asset.dart';
 import '../models/asset_category.dart';
+import '../models/location.dart';
 import '../repositories/asset_repository.dart';
+import '../repositories/location_repository.dart';
 
 /// State for the asset list, filters and asset actions.
 class AssetProvider extends ChangeNotifier {
   final AssetRepository _repository;
+  final LocationRepository _locationRepository;
 
-  AssetProvider({AssetRepository? repository})
-      : _repository = repository ?? AssetRepository();
+  AssetProvider({
+    AssetRepository? repository,
+    LocationRepository? locationRepository,
+  })  : _repository = repository ?? AssetRepository(),
+        _locationRepository = locationRepository ?? LocationRepository();
 
   List<Asset> _assets = [];
   List<AssetCategory> categories = [];
+  List<Location> locations = [];
   String searchText = '';
   String? categoryFilter; // asset_category_id, null = all
   bool isLoading = false;
@@ -30,6 +37,9 @@ class AssetProvider extends ChangeNotifier {
   String categoryName(String id) =>
       categories.where((c) => c.id == id).firstOrNull?.name ?? 'Unknown';
 
+  String locationName(String id) =>
+      locations.where((l) => l.id == id).firstOrNull?.name ?? 'Unknown';
+
   Asset? byId(String id) => _assets.where((a) => a.id == id).firstOrNull;
 
   Future<void> load() async {
@@ -38,6 +48,11 @@ class AssetProvider extends ChangeNotifier {
     notifyListeners();
     try {
       categories = await _repository.getCategories();
+      try {
+        locations = await _locationRepository.getAllLocations();
+      } catch (_) {
+        locations = []; // the form's location picker will be empty; the list still loads
+      }
       _assets = await _repository.getAssets();
     } catch (e) {
       error = e.toString();
