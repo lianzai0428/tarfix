@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:tarfix/core/database/supabase_config.dart';
 import 'package:tarfix/features/reporting/models/reporting_models.dart';
 import 'package:tarfix/features/reporting/providers/reporting_provider.dart';
+import 'package:tarfix/features/reporting/screens/accessibility_settings_screen.dart';
 import 'package:tarfix/features/reporting/screens/announcements_events_screen.dart';
 import 'package:tarfix/features/reporting/screens/create_report_screen.dart';
 import 'package:tarfix/features/reporting/screens/drafts_screen.dart';
@@ -12,7 +13,7 @@ import 'package:tarfix/features/reporting/screens/notifications_screen.dart';
 import 'package:tarfix/features/reporting/screens/report_detail_screen.dart';
 import 'package:tarfix/features/reporting/widgets/reporting_ui.dart';
 
-// Polished main dashboard for Reporters.
+// Polished main dashboard for Reporters with Dark/Light mode and text scaling support.
 class ReporterHomeScreen extends StatefulWidget {
   final String? reporterId;
   final VoidCallback? onSignOut;
@@ -75,9 +76,9 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
 
     return ReportingUi.withLocalizations(
       Scaffold(
-        backgroundColor: ReportingColors.background,
+        backgroundColor: ReportingTheme.background,
         appBar: AppBar(
-          backgroundColor: ReportingColors.surface,
+          backgroundColor: ReportingTheme.surface,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           titleSpacing: 16,
@@ -87,7 +88,7 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: ReportingColors.primary,
+                  color: ReportingTheme.buttonPrimary,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(
@@ -97,27 +98,31 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
                 ),
               ),
               const SizedBox(width: 10),
-              const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'TARFix',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: ReportingColors.textPrimary,
-                      letterSpacing: -0.3,
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'TARFix',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: ReportingTheme.textPrimary,
+                        letterSpacing: -0.3,
+                      ),
                     ),
-                  ),
-                  Text(
-                    'Campus Maintenance',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: ReportingColors.textSecondary,
+                    Text(
+                      'Campus Maintenance',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: ReportingTheme.textSecondary,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),
@@ -128,9 +133,9 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
                 isLabelVisible: provider.unreadNotificationCount > 0,
                 backgroundColor: const Color(0xFFEF4444),
                 label: Text('${provider.unreadNotificationCount}'),
-                child: const Icon(
+                child: Icon(
                   Icons.notifications_none_rounded,
-                  color: ReportingColors.textPrimary,
+                  color: ReportingTheme.textPrimary,
                 ),
               ),
               onPressed: () {
@@ -148,21 +153,35 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
                 isLabelVisible: provider.pendingSyncCount > 0,
                 backgroundColor: const Color(0xFFD97706),
                 label: Text('${provider.pendingSyncCount}'),
-                child: const Icon(
+                child: Icon(
                   Icons.sync_rounded,
-                  color: ReportingColors.textPrimary,
+                  color: ReportingTheme.textPrimary,
                 ),
               ),
               onPressed: provider.isLoading
                   ? null
                   : () => provider.refreshReports(_effectiveReporterId),
             ),
+            IconButton(
+              tooltip: 'Display & Accessibility',
+              icon: Icon(
+                Icons.tune_rounded,
+                color: ReportingTheme.textPrimary,
+              ),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const AccessibilitySettingsScreen(),
+                  ),
+                );
+              },
+            ),
             if (widget.onSignOut != null)
               IconButton(
                 tooltip: 'Sign Out',
-                icon: const Icon(
+                icon: Icon(
                   Icons.logout_rounded,
-                  color: ReportingColors.textSecondary,
+                  color: ReportingTheme.textSecondary,
                 ),
                 onPressed: widget.onSignOut,
               ),
@@ -170,17 +189,17 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
           ],
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(1),
-            child: Container(height: 1, color: ReportingColors.border),
+            child: Container(height: 1, color: ReportingTheme.border),
           ),
         ),
         body: provider.isLoading && provider.reports.isEmpty
-            ? const Center(
+            ? Center(
           child: CircularProgressIndicator(
-            color: ReportingColors.primary,
+            color: ReportingTheme.primary,
           ),
         )
             : RefreshIndicator(
-          color: ReportingColors.primary,
+          color: ReportingTheme.primary,
           onRefresh: () => provider.refreshReports(_effectiveReporterId),
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
@@ -207,12 +226,12 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
               const SizedBox(height: 20),
               Row(
                 children: [
-                  const Text(
+                  Text(
                     'My Reports',
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w700,
-                      color: ReportingColors.textPrimary,
+                      color: ReportingTheme.textPrimary,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -222,15 +241,15 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: ReportingColors.primarySoft,
+                      color: ReportingTheme.primarySoft,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
                       '${filteredReports.length}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: ReportingColors.primary,
+                        color: ReportingTheme.primary,
                       ),
                     ),
                   ),
@@ -277,7 +296,7 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
           ),
         ),
         floatingActionButton: FloatingActionButton.extended(
-          backgroundColor: ReportingColors.primary,
+          backgroundColor: ReportingTheme.buttonPrimary,
           foregroundColor: Colors.white,
           elevation: 3,
           onPressed: () {
@@ -303,33 +322,33 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: ReportingColors.warningBg,
+        color: ReportingTheme.warningBg,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: const Color(0xFFF59E0B).withValues(alpha: 0.4),
+          color: const Color(0xFFF59E0B).withValues(alpha: 0.45),
         ),
       ),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.cloud_off_rounded,
             size: 18,
-            color: ReportingColors.warningText,
+            color: ReportingTheme.warningText,
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               '${provider.pendingSyncCount} report(s) saved locally (Pending Sync).',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: ReportingColors.warningText,
+                color: ReportingTheme.warningText,
               ),
             ),
           ),
           TextButton(
             style: TextButton.styleFrom(
-              foregroundColor: ReportingColors.warningText,
+              foregroundColor: ReportingTheme.warningText,
               padding: const EdgeInsets.symmetric(horizontal: 10),
               minimumSize: const Size(0, 32),
             ),
@@ -350,31 +369,31 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFEF2F2),
+        color: ReportingTheme.errorBg,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFFECACA)),
+        border: Border.all(color: ReportingTheme.errorBorder),
       ),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.error_outline_rounded,
             size: 18,
-            color: Color(0xFFDC2626),
+            color: ReportingTheme.errorText,
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               provider.errorMessage!,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: Color(0xFF991B1B),
+                color: ReportingTheme.errorText,
               ),
             ),
           ),
           IconButton(
             constraints: const BoxConstraints(),
             padding: const EdgeInsets.all(4),
-            icon: const Icon(Icons.close, size: 18, color: Color(0xFF991B1B)),
+            icon: Icon(Icons.close, size: 18, color: ReportingTheme.errorText),
             onPressed: provider.clearError,
           ),
         ],
@@ -387,18 +406,21 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
     required int active,
     required int resolved,
   }) {
+    final isDark = ReportingAccessibility.instance.isDarkMode;
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [ReportingColors.primary, ReportingColors.primaryDark],
+        gradient: LinearGradient(
+          colors: [ReportingTheme.heroStart, ReportingTheme.heroEnd],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
-        boxShadow: [
+        boxShadow: isDark
+            ? []
+            : [
           BoxShadow(
-            color: ReportingColors.primary.withValues(alpha: 0.28),
+            color: ReportingTheme.heroStart.withValues(alpha: 0.28),
             blurRadius: 16,
             offset: const Offset(0, 8),
           ),
@@ -477,6 +499,7 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
       BuildContext context,
       ReportingProvider provider,
       ) {
+    final isDark = ReportingAccessibility.instance.isDarkMode;
     final updatesCount =
         provider.announcements.length + provider.activeEvents.length;
 
@@ -485,8 +508,9 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
         Expanded(
           child: _buildQuickActionTile(
             icon: Icons.travel_explore_rounded,
-            iconColor: const Color(0xFF0284C7),
-            iconBg: const Color(0xFFE0F2FE),
+            iconColor:
+            isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+            iconBg: isDark ? const Color(0xFF0C4A6E) : const Color(0xFFE0F2FE),
             label: 'Explore',
             subtitle: 'Campus & Assets',
             onTap: () {
@@ -504,8 +528,9 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
         Expanded(
           child: _buildQuickActionTile(
             icon: Icons.edit_note_rounded,
-            iconColor: const Color(0xFFD97706),
-            iconBg: const Color(0xFFFEF3C7),
+            iconColor:
+            isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706),
+            iconBg: ReportingTheme.warningBg,
             label: 'Drafts',
             subtitle: '${provider.draftCount} saved',
             badgeCount: provider.draftCount,
@@ -522,8 +547,8 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
         Expanded(
           child: _buildQuickActionTile(
             icon: Icons.campaign_rounded,
-            iconColor: ReportingColors.primary,
-            iconBg: ReportingColors.primarySoft,
+            iconColor: ReportingTheme.primary,
+            iconBg: ReportingTheme.primarySoft,
             label: 'Updates',
             subtitle: '$updatesCount notice(s)',
             badgeCount: updatesCount,
@@ -582,7 +607,7 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: iconColor.withValues(alpha: 0.14),
+                          color: iconColor.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
@@ -599,10 +624,12 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
                 const SizedBox(height: 10),
                 Text(
                   label,
-                  style: const TextStyle(
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: ReportingColors.textPrimary,
+                    color: ReportingTheme.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -610,9 +637,9 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
                   subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
-                    color: ReportingColors.textSecondary,
+                    color: ReportingTheme.textSecondary,
                   ),
                 ),
               ],
@@ -631,8 +658,8 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
 
     return Container(
       decoration: ReportingUi.cardDecoration(
-        color: ReportingColors.primarySoft,
-        borderColor: ReportingColors.primary.withValues(alpha: 0.2),
+        color: ReportingTheme.primarySoft,
+        borderColor: ReportingTheme.primary.withValues(alpha: 0.28),
         radius: 14,
       ),
       child: Material(
@@ -652,10 +679,10 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.notifications_active_outlined,
                   size: 18,
-                  color: ReportingColors.primary,
+                  color: ReportingTheme.primary,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -663,17 +690,17 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
                     'Latest: ${latest.title}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: ReportingColors.primaryDark,
+                      color: ReportingTheme.primaryDark,
                     ),
                   ),
                 ),
-                const Icon(
+                Icon(
                   Icons.chevron_right_rounded,
                   size: 18,
-                  color: ReportingColors.primary,
+                  color: ReportingTheme.primary,
                 ),
               ],
             ),
@@ -689,15 +716,17 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
       label: Text(label),
       selected: isSelected,
       showCheckmark: false,
-      selectedColor: ReportingColors.primary,
-      backgroundColor: ReportingColors.surface,
+      selectedColor: ReportingTheme.buttonPrimary,
+      backgroundColor: ReportingTheme.surface,
       side: BorderSide(
-        color: isSelected ? ReportingColors.primary : ReportingColors.border,
+        color: isSelected
+            ? ReportingTheme.buttonPrimary
+            : ReportingTheme.border,
       ),
       labelStyle: TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w600,
-        color: isSelected ? Colors.white : ReportingColors.textSecondary,
+        color: isSelected ? Colors.white : ReportingTheme.textSecondary,
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       onSelected: (_) {
@@ -744,7 +773,6 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Left semantic status strip
                   Container(width: 4, color: statusColor),
                   Expanded(
                     child: Padding(
@@ -760,15 +788,15 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
                                   vertical: 3,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: ReportingColors.background,
+                                  color: ReportingTheme.background,
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
                                   report.reportCode,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
-                                    color: ReportingColors.textSecondary,
+                                    color: ReportingTheme.textSecondary,
                                     letterSpacing: 0.3,
                                   ),
                                 ),
@@ -784,10 +812,10 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
                           const SizedBox(height: 10),
                           Text(
                             report.title,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
-                              color: ReportingColors.textPrimary,
+                              color: ReportingTheme.textPrimary,
                             ),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
@@ -795,18 +823,18 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
                           const SizedBox(height: 8),
                           Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.location_on_outlined,
                                 size: 15,
-                                color: ReportingColors.textSecondary,
+                                color: ReportingTheme.textSecondary,
                               ),
                               const SizedBox(width: 5),
                               Expanded(
                                 child: Text(
                                   locationDisplay,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12.5,
-                                    color: ReportingColors.textSecondary,
+                                    color: ReportingTheme.textSecondary,
                                   ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -823,15 +851,15 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
                                     vertical: 3,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: ReportingColors.primarySoft,
+                                    color: ReportingTheme.primarySoft,
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Text(
                                     report.categoryName!,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
-                                      color: ReportingColors.primary,
+                                      color: ReportingTheme.primary,
                                     ),
                                   ),
                                 ),
@@ -842,16 +870,16 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
                                     ? Icons.schedule_rounded
                                     : Icons.check_circle_outline_rounded,
                                 size: 13,
-                                color: ReportingColors.textSecondary,
+                                color: ReportingTheme.textSecondary,
                               ),
                               const SizedBox(width: 4),
                               Text(
                                 isUnsynced
                                     ? 'Saved $formattedDate'
                                     : formattedDate,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11.5,
-                                  color: ReportingColors.textSecondary,
+                                  color: ReportingTheme.textSecondary,
                                 ),
                               ),
                             ],

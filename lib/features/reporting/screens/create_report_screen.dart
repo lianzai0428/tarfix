@@ -123,25 +123,34 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
       labelText: label,
       hintText: hint,
       helperText: helper,
+      labelStyle: TextStyle(color: ReportingTheme.textSecondary),
+      hintStyle: TextStyle(color: ReportingTheme.textSecondary),
+      helperStyle: TextStyle(color: ReportingTheme.textSecondary),
       alignLabelWithHint: alignLabelWithHint,
       filled: true,
-      fillColor: ReportingColors.background,
+      fillColor: ReportingTheme.background,
       prefixIcon: prefixIcon != null
-          ? Icon(prefixIcon, size: 20, color: ReportingColors.primary)
+          ? Icon(prefixIcon, size: 20, color: ReportingTheme.primary)
           : null,
       suffixIcon: suffixIcon,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: ReportingColors.border),
+        borderSide: BorderSide(
+          color: ReportingTheme.border,
+          width: ReportingTheme.borderWidth,
+        ),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: ReportingColors.border),
+        borderSide: BorderSide(
+          color: ReportingTheme.border,
+          width: ReportingTheme.borderWidth,
+        ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: ReportingColors.primary, width: 1.6),
+        borderSide: BorderSide(color: ReportingTheme.primary, width: 1.8),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
@@ -159,19 +168,19 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
             width: 28,
             height: 28,
             decoration: BoxDecoration(
-              color: ReportingColors.primarySoft,
+              color: ReportingTheme.primarySoft,
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Icon(icon, size: 16, color: ReportingColors.primary),
+            child: Icon(icon, size: 16, color: ReportingTheme.primary),
           ),
           const SizedBox(width: 10),
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.6,
-              color: ReportingColors.textPrimary,
+              color: ReportingTheme.textPrimary,
             ),
           ),
         ],
@@ -236,39 +245,55 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
       return;
     }
 
+    final isDark = ReportingAccessibility.instance.isDarkMode;
     final action = await showDialog<String>(
       context: context,
       builder: (dialogContext) => ReportingUi.withLocalizations(
         AlertDialog(
+          backgroundColor: ReportingTheme.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
+            side: BorderSide(
+              color: ReportingTheme.border,
+              width: ReportingTheme.borderWidth,
+            ),
           ),
-          title: const Text(
+          title: Text(
             'Unsaved Changes',
-            style: TextStyle(fontWeight: FontWeight.w700),
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: ReportingTheme.textPrimary,
+            ),
           ),
           content: Text(
             _isEditMode
                 ? 'You have unsaved edits to this report. Discard changes before leaving?'
                 : 'You have unsaved report details. Save as a local draft or discard before leaving?',
-            style: const TextStyle(color: ReportingColors.textSecondary),
+            style: TextStyle(color: ReportingTheme.textSecondary),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop('stay'),
-              child: const Text('Keep Editing'),
+              child: Text(
+                'Keep Editing',
+                style: TextStyle(color: ReportingTheme.textSecondary),
+              ),
             ),
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop('discard'),
-              child: const Text(
+              child: Text(
                 'Discard',
-                style: TextStyle(color: Color(0xFFDC2626)),
+                style: TextStyle(
+                  color:
+                  isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626),
+                ),
               ),
             ),
             if (!_isEditMode)
               FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: ReportingColors.primary,
+                  backgroundColor: ReportingTheme.buttonPrimary,
+                  foregroundColor: Colors.white,
                 ),
                 onPressed: () => Navigator.of(dialogContext).pop('draft'),
                 child: const Text('Save Draft'),
@@ -295,7 +320,7 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
     final chosen = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: ReportingColors.surface,
+      backgroundColor: ReportingTheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -328,21 +353,22 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
                           height: 4,
                           margin: const EdgeInsets.only(bottom: 14),
                           decoration: BoxDecoration(
-                            color: ReportingColors.border,
+                            color: ReportingTheme.border,
                             borderRadius: BorderRadius.circular(2),
                           ),
                         ),
                       ),
-                      const Text(
+                      Text(
                         'Select Affected Asset',
                         style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
-                          color: ReportingColors.textPrimary,
+                          color: ReportingTheme.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 12),
                       TextField(
+                        style: TextStyle(color: ReportingTheme.textPrimary),
                         decoration: _fieldDecoration(
                           label: 'Search Asset',
                           hint: 'Search by asset code or name...',
@@ -361,26 +387,34 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
                             Container(
                               decoration: BoxDecoration(
                                 color: _selectedAssetId == null
-                                    ? ReportingColors.primarySoft
-                                    : ReportingColors.background,
+                                    ? ReportingTheme.primarySoft
+                                    : ReportingTheme.background,
                                 borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: _selectedAssetId == null
+                                      ? ReportingTheme.primary
+                                      : ReportingTheme.border,
+                                ),
                               ),
                               child: ListTile(
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
                                 ),
-                                leading: const Icon(
+                                leading: Icon(
                                   Icons.block_rounded,
-                                  color: ReportingColors.textSecondary,
+                                  color: ReportingTheme.textSecondary,
                                 ),
-                                title: const Text(
+                                title: Text(
                                   'None / General Facility Issue',
-                                  style: TextStyle(fontWeight: FontWeight.w600),
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: ReportingTheme.textPrimary,
+                                  ),
                                 ),
                                 trailing: _selectedAssetId == null
-                                    ? const Icon(
+                                    ? Icon(
                                   Icons.check_circle_rounded,
-                                  color: ReportingColors.primary,
+                                  color: ReportingTheme.primary,
                                 )
                                     : null,
                                 onTap: () => Navigator.of(sheetContext).pop(''),
@@ -402,11 +436,11 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
                                   margin: const EdgeInsets.only(bottom: 8),
                                   decoration: ReportingUi.cardDecoration(
                                     color: isSelected
-                                        ? ReportingColors.primarySoft
-                                        : ReportingColors.surface,
+                                        ? ReportingTheme.primarySoft
+                                        : ReportingTheme.surface,
                                     borderColor: isSelected
-                                        ? ReportingColors.primary
-                                        : ReportingColors.border,
+                                        ? ReportingTheme.primary
+                                        : ReportingTheme.border,
                                     radius: 12,
                                   ),
                                   child: ListTile(
@@ -417,33 +451,33 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
                                       width: 36,
                                       height: 36,
                                       decoration: BoxDecoration(
-                                        color: ReportingColors.primarySoft,
+                                        color: ReportingTheme.primarySoft,
                                         borderRadius: BorderRadius.circular(10),
                                       ),
-                                      child: const Icon(
+                                      child: Icon(
                                         Icons.devices_other_outlined,
                                         size: 18,
-                                        color: ReportingColors.primary,
+                                        color: ReportingTheme.primary,
                                       ),
                                     ),
                                     title: Text(
                                       asset.assetName,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontWeight: FontWeight.w600,
-                                        color: ReportingColors.textPrimary,
+                                        color: ReportingTheme.textPrimary,
                                       ),
                                     ),
                                     subtitle: Text(
                                       '${asset.assetCode} • Condition: ${ReportingUi.formatLabel(asset.condition)}',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 12,
-                                        color: ReportingColors.textSecondary,
+                                        color: ReportingTheme.textSecondary,
                                       ),
                                     ),
                                     trailing: isSelected
-                                        ? const Icon(
+                                        ? Icon(
                                       Icons.check_circle_rounded,
-                                      color: ReportingColors.primary,
+                                      color: ReportingTheme.primary,
                                     )
                                         : null,
                                     onTap: () => Navigator.of(sheetContext)
@@ -605,18 +639,19 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
           await _confirmExit();
         },
         child: Scaffold(
-          backgroundColor: ReportingColors.background,
+          backgroundColor: ReportingTheme.background,
           appBar: AppBar(
-            backgroundColor: ReportingColors.surface,
+            backgroundColor: ReportingTheme.surface,
+            foregroundColor: ReportingTheme.textPrimary,
             surfaceTintColor: Colors.transparent,
             elevation: 0,
             title: Text(
               _isEditMode
                   ? 'Edit Report'
                   : (_draftId != null ? 'Edit Draft' : 'New Report'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w700,
-                color: ReportingColors.textPrimary,
+                color: ReportingTheme.textPrimary,
               ),
             ),
             actions: [
@@ -625,8 +660,8 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
                   padding: const EdgeInsets.only(right: 8),
                   child: TextButton.icon(
                     style: TextButton.styleFrom(
-                      foregroundColor: ReportingColors.primary,
-                      backgroundColor: ReportingColors.primarySoft,
+                      foregroundColor: ReportingTheme.primary,
+                      backgroundColor: ReportingTheme.primarySoft,
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(20),
@@ -644,7 +679,7 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
             ],
             bottom: PreferredSize(
               preferredSize: const Size.fromHeight(1),
-              child: Container(height: 1, color: ReportingColors.border),
+              child: Container(height: 1, color: ReportingTheme.border),
             ),
           ),
           body: Form(
@@ -667,6 +702,11 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
                         key: ValueKey('bldg_$validBuildingId'),
                         initialValue: validBuildingId,
                         isExpanded: true,
+                        dropdownColor: ReportingTheme.surface,
+                        style: TextStyle(
+                          color: ReportingTheme.textPrimary,
+                          fontSize: 15,
+                        ),
                         decoration: _fieldDecoration(
                           label: 'Building / Primary Location *',
                           prefixIcon: Icons.apartment_outlined,
@@ -704,6 +744,11 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
                           key: ValueKey('floor_${validBuildingId}_$validFloorId'),
                           initialValue: validFloorId,
                           isExpanded: true,
+                          dropdownColor: ReportingTheme.surface,
+                          style: TextStyle(
+                            color: ReportingTheme.textPrimary,
+                            fontSize: 15,
+                          ),
                           decoration: _fieldDecoration(
                             label: 'Floor (Optional)',
                             prefixIcon: Icons.layers_outlined,
@@ -743,6 +788,11 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
                           key: ValueKey('room_${roomParentId}_$validRoomId'),
                           initialValue: validRoomId,
                           isExpanded: true,
+                          dropdownColor: ReportingTheme.surface,
+                          style: TextStyle(
+                            color: ReportingTheme.textPrimary,
+                            fontSize: 15,
+                          ),
                           decoration: _fieldDecoration(
                             label: 'Room (Optional)',
                             prefixIcon: Icons.meeting_room_outlined,
@@ -795,7 +845,10 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
                             suffixIcon: _selectedAssetId != null
                                 ? IconButton(
                               tooltip: 'Clear Asset',
-                              icon: const Icon(Icons.clear_rounded),
+                              icon: Icon(
+                                Icons.clear_rounded,
+                                color: ReportingTheme.textSecondary,
+                              ),
                               onPressed: () {
                                 setState(() {
                                   _selectedAssetId = null;
@@ -803,21 +856,21 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
                                 });
                               },
                             )
-                                : const Icon(
+                                : Icon(
                               Icons.search_rounded,
-                              color: ReportingColors.textSecondary,
+                              color: ReportingTheme.textSecondary,
                             ),
                           ),
                           child: Text(
                             selectedAsset != null
-                                ? '${selectedAsset.assetCode} -${selectedAsset.assetName}'
+                                ? '${selectedAsset.assetCode} - ${selectedAsset.assetName}'
                                 : 'None / General Facility Issue',
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 14,
                               color: effectiveLocationId == null
-                                  ? ReportingColors.textSecondary
-                                  : ReportingColors.textPrimary,
+                                  ? ReportingTheme.textSecondary
+                                  : ReportingTheme.textPrimary,
                             ),
                           ),
                         ),
@@ -843,6 +896,11 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
                         key: ValueKey('cat_$validCategoryId'),
                         initialValue: validCategoryId,
                         isExpanded: true,
+                        dropdownColor: ReportingTheme.surface,
+                        style: TextStyle(
+                          color: ReportingTheme.textPrimary,
+                          fontSize: 15,
+                        ),
                         decoration: _fieldDecoration(
                           label: 'Issue Category *',
                           prefixIcon: Icons.category_outlined,
@@ -868,6 +926,7 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
                       const SizedBox(height: 14),
                       TextFormField(
                         controller: _titleController,
+                        style: TextStyle(color: ReportingTheme.textPrimary),
                         decoration: _fieldDecoration(
                           label: 'Issue Title *',
                           hint: 'e.g., Air conditioner leaking water',
@@ -887,6 +946,7 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
                       const SizedBox(height: 14),
                       TextFormField(
                         controller: _descriptionController,
+                        style: TextStyle(color: ReportingTheme.textPrimary),
                         decoration: _fieldDecoration(
                           label: 'Detailed Description *',
                           hint:
@@ -910,7 +970,8 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
                   height: 52,
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: ReportingColors.primary,
+                      backgroundColor: ReportingTheme.buttonPrimary,
+                      foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),

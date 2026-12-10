@@ -6,7 +6,7 @@ import 'package:tarfix/features/reporting/providers/reporting_provider.dart';
 import 'package:tarfix/features/reporting/screens/create_report_screen.dart';
 import 'package:tarfix/features/reporting/widgets/reporting_ui.dart';
 
-// Polished report detail view with structured info cards and a vertical status timeline.
+// Polished report detail view with Dark/Light mode, High Contrast, and vertical status timeline.
 class ReportDetailScreen extends StatefulWidget {
   final String reportId;
   final String userId;
@@ -47,10 +47,21 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
       context: context,
       builder: (dialogContext) => ReportingUi.withLocalizations(
         AlertDialog(
+          backgroundColor: ReportingTheme.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
+            side: BorderSide(
+              color: ReportingTheme.border,
+              width: ReportingTheme.borderWidth,
+            ),
           ),
-          title: Text(actionLabel),
+          title: Text(
+            actionLabel,
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: ReportingTheme.textPrimary,
+            ),
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -59,17 +70,31 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                 isCancel
                     ? 'Are you sure you want to cancel ${report.reportCode}?'
                     : 'Reopen ${report.reportCode} if the maintenance issue persists.',
-                style: const TextStyle(color: ReportingColors.textSecondary),
+                style: TextStyle(color: ReportingTheme.textSecondary),
               ),
               const SizedBox(height: 14),
               TextField(
                 controller: reasonController,
+                style: TextStyle(color: ReportingTheme.textPrimary),
                 decoration: InputDecoration(
                   labelText: isCancel ? 'Reason (Optional)' : 'Reason *',
+                  labelStyle: TextStyle(color: ReportingTheme.textSecondary),
                   filled: true,
-                  fillColor: ReportingColors.background,
+                  fillColor: ReportingTheme.background,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: ReportingTheme.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: ReportingTheme.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(
+                      color: ReportingTheme.primary,
+                      width: 1.6,
+                    ),
                   ),
                 ),
                 maxLines: 3,
@@ -79,13 +104,17 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Back'),
+              child: Text(
+                'Back',
+                style: TextStyle(color: ReportingTheme.textSecondary),
+              ),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: isCancel
                     ? const Color(0xFFDC2626)
-                    : ReportingColors.primary,
+                    : ReportingTheme.buttonPrimary,
+                foregroundColor: Colors.white,
               ),
               onPressed: () {
                 if (!isCancel && reasonController.text.trim().isEmpty) {
@@ -133,19 +162,28 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
     final provider = context.watch<ReportingProvider>();
     final matchingReports =
     provider.reports.where((r) => r.reportId == widget.reportId).toList();
+    final isDark = ReportingAccessibility.instance.isDarkMode;
 
     if (matchingReports.isEmpty) {
       return ReportingUi.withLocalizations(
         Scaffold(
-          backgroundColor: ReportingColors.background,
+          backgroundColor: ReportingTheme.background,
           appBar: AppBar(
-            backgroundColor: ReportingColors.surface,
-            title: const Text('Report Details'),
+            backgroundColor: ReportingTheme.surface,
+            foregroundColor: ReportingTheme.textPrimary,
+            title: Text(
+              'Report Details',
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: ReportingTheme.textPrimary,
+              ),
+            ),
           ),
           body: ReportingUi.emptyState(
             icon: Icons.search_off_rounded,
             title: 'Report not found',
-            subtitle: 'This report may have been removed or belongs to another account.',
+            subtitle:
+            'This report may have been removed or belongs to another account.',
           ),
         ),
       );
@@ -162,24 +200,27 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
       fallbackName: report.locationName,
     );
     final statusColor = ReportingUi.statusColor(report.currentStatus);
+    final cancelColor =
+    isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626);
 
     return ReportingUi.withLocalizations(
       Scaffold(
-        backgroundColor: ReportingColors.background,
+        backgroundColor: ReportingTheme.background,
         appBar: AppBar(
-          backgroundColor: ReportingColors.surface,
+          backgroundColor: ReportingTheme.surface,
+          foregroundColor: ReportingTheme.textPrimary,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           title: Text(
             report.reportCode,
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.w700,
-              color: ReportingColors.textPrimary,
+              color: ReportingTheme.textPrimary,
             ),
           ),
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(1),
-            child: Container(height: 1, color: ReportingColors.border),
+            child: Container(height: 1, color: ReportingTheme.border),
           ),
         ),
         body: ListView(
@@ -211,8 +252,8 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                                 ),
                                 decoration: BoxDecoration(
                                   color: report.priority == 'high'
-                                      ? const Color(0xFFFEE2E2)
-                                      : ReportingColors.background,
+                                      ? ReportingTheme.errorBg
+                                      : ReportingTheme.background,
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: Text(
@@ -221,8 +262,8 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                     color: report.priority == 'high'
-                                        ? const Color(0xFFDC2626)
-                                        : ReportingColors.textSecondary,
+                                        ? ReportingTheme.errorText
+                                        : ReportingTheme.textSecondary,
                                   ),
                                 ),
                               ),
@@ -233,10 +274,10 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                           const SizedBox(height: 14),
                           Text(
                             report.title,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 19,
                               fontWeight: FontWeight.w800,
-                              color: ReportingColors.textPrimary,
+                              color: ReportingTheme.textPrimary,
                               height: 1.3,
                             ),
                           ),
@@ -270,20 +311,20 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                               'Resolved At',
                               dateFormat.format(report.resolvedAt!.toLocal()),
                             ),
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 14),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
                             child: Divider(
                               height: 1,
-                              color: ReportingColors.border,
+                              color: ReportingTheme.border,
                             ),
                           ),
-                          const Text(
+                          Text(
                             'DESCRIPTION',
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.8,
-                              color: ReportingColors.textSecondary,
+                              color: ReportingTheme.textSecondary,
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -291,15 +332,19 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                             width: double.infinity,
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: ReportingColors.background,
+                              color: ReportingTheme.background,
                               borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: ReportingTheme.border,
+                                width: ReportingTheme.borderWidth,
+                              ),
                             ),
                             child: Text(
                               report.description,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 14,
                                 height: 1.5,
-                                color: ReportingColors.textPrimary,
+                                color: ReportingTheme.textPrimary,
                               ),
                             ),
                           ),
@@ -317,17 +362,17 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: ReportingUi.cardDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderColor: const Color(0xFFCBD5E1),
+                  color: ReportingTheme.surface,
+                  borderColor: ReportingTheme.border,
                   radius: 14,
                 ),
-                child: const Row(
+                child: Row(
                   children: [
                     Icon(
                       Icons.lock_outline_rounded,
-                      color: Color(0xFF475569),
+                      color: ReportingTheme.textSecondary,
                     ),
-                    SizedBox(width: 12),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -336,15 +381,15 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                             'Report Locked for Processing',
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
-                              color: ReportingColors.textPrimary,
+                              color: ReportingTheme.textPrimary,
                             ),
                           ),
-                          SizedBox(height: 2),
+                          const SizedBox(height: 2),
                           Text(
                             'A WorkOrder has already been created. Editing and cancellation are disabled.',
                             style: TextStyle(
                               fontSize: 12.5,
-                              color: ReportingColors.textSecondary,
+                              color: ReportingTheme.textSecondary,
                             ),
                           ),
                         ],
@@ -361,7 +406,8 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                       height: 46,
                       child: FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: ReportingColors.primary,
+                          backgroundColor: ReportingTheme.buttonPrimary,
+                          foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -392,9 +438,12 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                       height: 46,
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFFDC2626),
-                          backgroundColor: ReportingColors.surface,
-                          side: const BorderSide(color: Color(0xFFFCA5A5)),
+                          foregroundColor: cancelColor,
+                          backgroundColor: ReportingTheme.surface,
+                          side: BorderSide(
+                            color: cancelColor.withValues(alpha: 0.65),
+                            width: ReportingTheme.borderWidth,
+                          ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -420,7 +469,8 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                 height: 46,
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: ReportingColors.primary,
+                    backgroundColor: ReportingTheme.buttonPrimary,
+                    foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -440,12 +490,12 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
               ),
 
             const SizedBox(height: 22),
-            const Text(
+            Text(
               'Status Timeline',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: ReportingColors.textPrimary,
+                color: ReportingTheme.textPrimary,
               ),
             ),
             const SizedBox(height: 10),
@@ -466,7 +516,7 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                   for (int i = 0; i < provider.reportHistory.length; i++)
                     _buildTimelineNode(
                       title: provider.reportHistory[i].oldStatus != null
-                          ? '${ReportingUi.formatLabel(provider.reportHistory[i].oldStatus!)} -> ${ReportingUi.formatLabel(provider.reportHistory[i].newStatus)}'
+                          ? '${ReportingUi.formatLabel(provider.reportHistory[i].oldStatus!)} ->${ReportingUi.formatLabel(provider.reportHistory[i].newStatus)}'
                           : ReportingUi.formatLabel(
                         provider.reportHistory[i].newStatus,
                       ),
@@ -499,10 +549,10 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
             width: 30,
             height: 30,
             decoration: BoxDecoration(
-              color: ReportingColors.primarySoft,
+              color: ReportingTheme.primarySoft,
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Icon(icon, size: 16, color: ReportingColors.primary),
+            child: Icon(icon, size: 16, color: ReportingTheme.primary),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -511,19 +561,19 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w500,
-                    color: ReportingColors.textSecondary,
+                    color: ReportingTheme.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 1),
                 Text(
                   value,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
-                    color: ReportingColors.textPrimary,
+                    color: ReportingTheme.textPrimary,
                   ),
                 ),
               ],
@@ -557,7 +607,7 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                     color: dotColor,
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: dotColor.withValues(alpha: 0.25),
+                      color: dotColor.withValues(alpha: 0.28),
                       width: 3,
                     ),
                   ),
@@ -567,7 +617,7 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                     child: Container(
                       width: 2,
                       margin: const EdgeInsets.symmetric(vertical: 4),
-                      color: ReportingColors.border,
+                      color: ReportingTheme.border,
                     ),
                   ),
               ],
@@ -582,18 +632,18 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: ReportingColors.textPrimary,
+                      color: ReportingTheme.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     timestamp,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: ReportingColors.textSecondary,
+                      color: ReportingTheme.textSecondary,
                     ),
                   ),
                   if (note != null && note.isNotEmpty) ...[
@@ -605,14 +655,15 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: ReportingColors.background,
+                        color: ReportingTheme.background,
                         borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: ReportingTheme.border),
                       ),
                       child: Text(
                         note,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.5,
-                          color: ReportingColors.textPrimary,
+                          color: ReportingTheme.textPrimary,
                         ),
                       ),
                     ),
