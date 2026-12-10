@@ -142,7 +142,41 @@ class ReportingRepository {
     return rows.map(AssetItem.fromMap).toList();
   }
 
-  // Generate a unique human-readable report code (e.g., RPT-20261209-A1B2).
+  // Retrieve all non-deleted cached assets for global browsing and search.
+  Future<List<AssetItem>> getAllActiveAssets({String? userId}) async {
+    final uid = _resolveUserId(userId);
+    final db = await LocalDatabase().database;
+    final rows = await db.query(
+      'cached_assets',
+      where: 'user_id = ? AND is_deleted = 0',
+      whereArgs: [uid],
+      orderBy: 'asset_name ASC',
+    );
+    return rows.map(AssetItem.fromMap).toList();
+  }
+
+  // Check whether any WorkOrder already exists for a report.
+  // Unsynced local creations cannot have remote WorkOrders yet.
+  Future<bool> hasWorkOrderForReport(
+      String reportId, {
+        String? syncStatus,
+      }) async {
+    if (syncStatus == 'pending_create') return false;
+
+    try {
+      final rows = await _supabase
+          .from('work_orders')
+          .select('work_order_id')
+          .eq('report_id', reportId)
+          .limit(1);
+      return (rows as List).isNotEmpty;
+    } catch (_) {
+      // Allow local flow when offline; remote sync will re-verify when online.
+      return false;
+    }
+  }
+
+  // Generate a unique human-readable report code (e.g., RPT-20261210-A1B2).
   String _generateReportCode(DateTime now) {
     final datePart = DateFormat('yyyyMMdd').format(now.toUtc());
     final suffix = _uuid.v4().substring(0, 4).toUpperCase();
@@ -230,6 +264,104 @@ class ReportingRepository {
     );
   }
 
+  // Edit an existing report only while it is pending and has no WorkOrder.
+  Future<MaintenanceReport> updatePendingReport({
+    required MaintenanceReport existingReport,
+    required String userId,
+    required String locationId,
+    String? assetId,
+    required String issueCategoryId,
+    required String title,
+    required String description,
+  }) async {
+    if (existingReport.currentStatus != 'pending') {
+      throw StateError('Only pending reports can be edited.');
+    }
+
+    final hasWorkOrder = await hasWorkOrderForReport(
+      existingReport.reportId,
+      syncStatus: existingReport.syncStatus,
+    );
+    if (hasWorkOrder) {
+      throw StateError(
+        'This report cannot be edited because a WorkOrder has already been created.',
+      );
+    }
+
+    final isPendingCreate = existingReport.syncStatus == 'pending_create';
+    final nextLocalSyncStatus =
+    isPendingCreate ? 'pending_create' : 'pending_update';
+
+    final updatedReport = MaintenanceReport(
+      reportId: existingReport.reportId,
+      reportCode: existingReport.reportCode,
+      reporterId: existingReport.reporterId,
+      locationId: locationId,
+      assetId: assetId,
+      issueCategoryId: issueCategoryId,
+      title: title.trim(),
+      description: description.trim(),
+      priority: existingReport.priority,
+      currentStatus: existingReport.currentStatus,
+      reportedAt: existingReport.reportedAt,
+      resolvedAt: existingReport.resolvedAt,
+      syncStatus: nextLocalSyncStatus,
+    );
+
+    final db = await LocalDatabase().database;
+
+    // 1. Update local SQLite cache first.
+    await db.update(
+      'cached_reports',
+      {
+        'location_id': updatedReport.locationId,
+        'asset_id': updatedReport.assetId,
+        'issue_category_id': updatedReport.issueCategoryId,
+        'title': updatedReport.title,
+        'description': updatedReport.description,
+        'sync_status': nextLocalSyncStatus,
+      },
+      where: 'user_id = ? AND report_id = ?',
+      whereArgs: [userId, existingReport.reportId],
+    );
+
+    // 2. Attempt immediate synchronization with Supabase.
+    try {
+      if (isPendingCreate) {
+        await _supabase
+            .from('maintenance_reports')
+            .insert(updatedReport.toSupabaseInsertMap());
+      } else {
+        await _supabase
+            .from('maintenance_reports')
+            .update({
+          'location_id': updatedReport.locationId,
+          'asset_id': updatedReport.assetId,
+          'issue_category_id': updatedReport.issueCategoryId,
+          'title': updatedReport.title,
+          'description': updatedReport.description,
+        })
+            .eq('report_id', existingReport.reportId)
+            .eq('current_status', 'pending');
+      }
+
+      await db.update(
+        'cached_reports',
+        {'sync_status': 'synced'},
+        where: 'user_id = ? AND report_id = ?',
+        whereArgs: [userId, existingReport.reportId],
+      );
+    } catch (_) {
+      // Remain locally queued for retry on the next sync cycle.
+    }
+
+    final allReports = await _getLocalReportsByUser(userId);
+    return allReports.firstWhere(
+          (r) => r.reportId == existingReport.reportId,
+      orElse: () => updatedReport,
+    );
+  }
+
   // Push pending local mutations and pull latest remote reports into SQLite.
   Future<List<MaintenanceReport>> syncAndGetReports(String reporterId) async {
     await _pushUnsyncedReports(reporterId);
@@ -274,7 +406,7 @@ class ReportingRepository {
     return _getLocalReportsByUser(reporterId);
   }
 
-  // Upload queued offline creations and status updates to Supabase.
+  // Upload queued offline creations, content edits, and status updates to Supabase.
   Future<void> _pushUnsyncedReports(String reporterId) async {
     final db = await LocalDatabase().database;
     final rows = await db.query(
@@ -298,9 +430,38 @@ class ReportingRepository {
             whereArgs: [reporterId, report.reportId],
           );
         } else if (report.syncStatus == 'pending_update') {
+          // Guard pending edits/cancellations against WorkOrders created while offline.
+          if (report.currentStatus == 'pending' ||
+              report.currentStatus == 'cancelled') {
+            final hasWorkOrder = await hasWorkOrderForReport(report.reportId);
+            if (hasWorkOrder) {
+              // Drop conflicting local mutation so authoritative remote state is pulled.
+              await db.update(
+                'cached_reports',
+                {'sync_status': 'synced'},
+                where: 'user_id = ? AND report_id = ?',
+                whereArgs: [reporterId, report.reportId],
+              );
+              continue;
+            }
+          }
+
+          final updatePayload = <String, dynamic>{
+            'current_status': report.currentStatus,
+          };
+          if (report.currentStatus == 'pending') {
+            updatePayload.addAll({
+              'location_id': report.locationId,
+              'asset_id': report.assetId,
+              'issue_category_id': report.issueCategoryId,
+              'title': report.title,
+              'description': report.description,
+            });
+          }
+
           await _supabase
               .from('maintenance_reports')
-              .update({'current_status': report.currentStatus})
+              .update(updatePayload)
               .eq('report_id', report.reportId);
 
           final historyRows = await db.query(
@@ -334,15 +495,26 @@ class ReportingRepository {
     }
   }
 
-  // Cancel a 'pending' report or reopen a 'resolved' report.
+  // Cancel a 'pending' report (without a WorkOrder) or reopen a 'resolved' report.
   Future<void> transitionReportStatus({
     required MaintenanceReport report,
     required String targetStatus, // 'cancelled' or 'reopened'
     required String userId,
     String? note,
   }) async {
-    if (targetStatus == 'cancelled' && report.currentStatus != 'pending') {
-      throw StateError('Only pending reports can be cancelled.');
+    if (targetStatus == 'cancelled') {
+      if (report.currentStatus != 'pending') {
+        throw StateError('Only pending reports can be cancelled.');
+      }
+      final hasWorkOrder = await hasWorkOrderForReport(
+        report.reportId,
+        syncStatus: report.syncStatus,
+      );
+      if (hasWorkOrder) {
+        throw StateError(
+          'Cannot cancel this report because a WorkOrder has already been created.',
+        );
+      }
     }
     if (targetStatus == 'reopened' && report.currentStatus != 'resolved') {
       throw StateError('Only resolved reports can be reopened.');
