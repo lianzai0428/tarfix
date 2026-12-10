@@ -107,6 +107,39 @@ Future<void> createReportingTables(Database db) async {
     )
   ''');
 
+  // 6. Offline read-only cache for campus announcements (M3 read contract)
+  await db.execute('''
+    CREATE TABLE cached_announcements (
+      user_id TEXT NOT NULL,
+      announcement_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      category TEXT NOT NULL,
+      event_id TEXT,
+      target_type TEXT NOT NULL,
+      target_id TEXT,
+      published_at TEXT NOT NULL,
+      created_by TEXT NOT NULL,
+      PRIMARY KEY (user_id, announcement_id)
+    )
+  ''');
+
+  // 7. Offline read-only cache for scheduled maintenance events (M2 read contract)
+  await db.execute('''
+    CREATE TABLE cached_maintenance_events (
+      user_id TEXT NOT NULL,
+      event_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      event_category TEXT NOT NULL,
+      location_id TEXT NOT NULL,
+      start_at TEXT NOT NULL,
+      end_at TEXT NOT NULL,
+      status TEXT NOT NULL,
+      created_by TEXT NOT NULL,
+      PRIMARY KEY (user_id, event_id)
+    )
+  ''');
+
   // Indexes for per-user queries and sync lookups
   await db.execute(
     'CREATE INDEX idx_report_drafts_user ON report_drafts(user_id, updated_at DESC)',
@@ -122,5 +155,11 @@ Future<void> createReportingTables(Database db) async {
   );
   await db.execute(
     'CREATE INDEX idx_cached_notifications_user ON cached_notifications(user_id, is_read, created_at DESC)',
+  );
+  await db.execute(
+    'CREATE INDEX idx_cached_announcements_user ON cached_announcements(user_id, published_at DESC)',
+  );
+  await db.execute(
+    'CREATE INDEX idx_cached_events_user ON cached_maintenance_events(user_id, start_at ASC)',
   );
 }

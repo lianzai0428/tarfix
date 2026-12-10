@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tarfix/features/reporting/models/reporting_models.dart';
 import 'package:tarfix/features/reporting/providers/reporting_provider.dart';
+import 'package:tarfix/features/reporting/screens/create_report_screen.dart';
+import 'package:tarfix/features/reporting/widgets/reporting_ui.dart';
 
-// Displays full report details, status timeline, and cancel/reopen actions.
+// Polished report detail view with Dark/Light mode, High Contrast, and vertical status timeline.
 class ReportDetailScreen extends StatefulWidget {
   final String reportId;
   final String userId;
@@ -24,26 +26,14 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<ReportingProvider>().loadReportHistory(widget.reportId);
+      final provider = context.read<ReportingProvider>();
+      provider.loadReportHistory(widget.reportId, userId: widget.userId);
+      final matches =
+      provider.reports.where((r) => r.reportId == widget.reportId).toList();
+      if (matches.isNotEmpty) {
+        provider.checkWorkOrderLock(matches.first);
+      }
     });
-  }
-
-  String _formatStatusLabel(String status) {
-    return status
-        .split('_')
-        .map((w) => w.isEmpty ? '' : '${w[0].toUpperCase()}${w.substring(1)}')
-        .join(' ');
-  }
-
-  Widget _withMaterialLocalizations(Widget child) {
-    return Localizations(
-      locale: const Locale('en', 'US'),
-      delegates: const [
-        DefaultMaterialLocalizations.delegate,
-        DefaultWidgetsLocalizations.delegate,
-      ],
-      child: child,
-    );
   }
 
   Future<void> _showTransitionDialog({
@@ -55,9 +45,23 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => _withMaterialLocalizations(
+      builder: (dialogContext) => ReportingUi.withLocalizations(
         AlertDialog(
-          title: Text(actionLabel),
+          backgroundColor: ReportingTheme.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(
+              color: ReportingTheme.border,
+              width: ReportingTheme.borderWidth,
+            ),
+          ),
+          title: Text(
+            actionLabel,
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: ReportingTheme.textPrimary,
+            ),
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -66,13 +70,32 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
                 isCancel
                     ? 'Are you sure you want to cancel ${report.reportCode}?'
                     : 'Reopen ${report.reportCode} if the maintenance issue persists.',
+                style: TextStyle(color: ReportingTheme.textSecondary),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               TextField(
                 controller: reasonController,
+                style: TextStyle(color: ReportingTheme.textPrimary),
                 decoration: InputDecoration(
                   labelText: isCancel ? 'Reason (Optional)' : 'Reason *',
-                  border: const OutlineInputBorder(),
+                  labelStyle: TextStyle(color: ReportingTheme.textSecondary),
+                  filled: true,
+                  fillColor: ReportingTheme.background,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: ReportingTheme.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: ReportingTheme.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(
+                      color: ReportingTheme.primary,
+                      width: 1.6,
+                    ),
+                  ),
                 ),
                 maxLines: 3,
               ),
@@ -81,9 +104,18 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Back'),
+              child: Text(
+                'Back',
+                style: TextStyle(color: ReportingTheme.textSecondary),
+              ),
             ),
             FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: isCancel
+                    ? const Color(0xFFDC2626)
+                    : ReportingTheme.buttonPrimary,
+                foregroundColor: Colors.white,
+              ),
               onPressed: () {
                 if (!isCancel && reasonController.text.trim().isEmpty) {
                   return;
@@ -130,161 +162,377 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
     final provider = context.watch<ReportingProvider>();
     final matchingReports =
     provider.reports.where((r) => r.reportId == widget.reportId).toList();
+    final isDark = ReportingAccessibility.instance.isDarkMode;
 
     if (matchingReports.isEmpty) {
-      return _withMaterialLocalizations(
+      return ReportingUi.withLocalizations(
         Scaffold(
-          appBar: AppBar(title: const Text('Report Details')),
-          body: const Center(child: Text('Report not found.')),
+          backgroundColor: ReportingTheme.background,
+          appBar: AppBar(
+            backgroundColor: ReportingTheme.surface,
+            foregroundColor: ReportingTheme.textPrimary,
+            title: Text(
+              'Report Details',
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: ReportingTheme.textPrimary,
+              ),
+            ),
+          ),
+          body: ReportingUi.emptyState(
+            icon: Icons.search_off_rounded,
+            title: 'Report not found',
+            subtitle:
+            'This report may have been removed or belongs to another account.',
+          ),
         ),
       );
     }
 
     final report = matchingReports.first;
     final dateFormat = DateFormat('dd MMM yyyy, HH:mm');
+    final hasWorkOrder = provider.hasWorkOrderLock(report.reportId);
+    final canEditOrCancel = report.currentStatus == 'pending' &&
+        !hasWorkOrder &&
+        !provider.isCheckingWorkOrder;
+    final locationDisplay = provider.resolveLocationPath(
+      report.locationId,
+      fallbackName: report.locationName,
+    );
+    final statusColor = ReportingUi.statusColor(report.currentStatus);
+    final cancelColor =
+    isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626);
 
-    return _withMaterialLocalizations(
+    return ReportingUi.withLocalizations(
       Scaffold(
+        backgroundColor: ReportingTheme.background,
         appBar: AppBar(
-          title: Text(report.reportCode),
+          backgroundColor: ReportingTheme.surface,
+          foregroundColor: ReportingTheme.textPrimary,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          title: Text(
+            report.reportCode,
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: ReportingTheme.textPrimary,
+            ),
+          ),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1),
+            child: Container(height: 1, color: ReportingTheme.border),
+          ),
         ),
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
+            // Header & Details Card
+            Container(
+              decoration: ReportingUi.cardDecoration(radius: 18),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(18),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Chip(
-                          label: Text(_formatStatusLabel(report.currentStatus)),
-                        ),
-                        const SizedBox(width: 8),
-                        Chip(
-                          label: Text(
-                              'Priority: ${_formatStatusLabel(report.priority)}'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      report.title,
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
+                    Container(height: 5, color: statusColor),
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: [
+                              ReportingUi.statusBadge(report.currentStatus),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: report.priority == 'high'
+                                      ? ReportingTheme.errorBg
+                                      : ReportingTheme.background,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  'Priority: ${ReportingUi.formatLabel(report.priority)}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: report.priority == 'high'
+                                        ? ReportingTheme.errorText
+                                        : ReportingTheme.textSecondary,
+                                  ),
+                                ),
+                              ),
+                              if (report.syncStatus != 'synced')
+                                ReportingUi.pendingSyncBadge(),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            report.title,
+                            style: TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
+                              color: ReportingTheme.textPrimary,
+                              height: 1.3,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          _buildInfoRow(
+                            Icons.category_outlined,
+                            'Category',
+                            report.categoryName ?? report.issueCategoryId,
+                          ),
+                          _buildInfoRow(
+                            Icons.location_on_outlined,
+                            'Location',
+                            locationDisplay,
+                          ),
+                          if (report.assetId != null)
+                            _buildInfoRow(
+                              Icons.devices_other_outlined,
+                              'Asset',
+                              report.assetName ?? report.assetId!,
+                            ),
+                          _buildInfoRow(
+                            Icons.access_time_rounded,
+                            report.syncStatus != 'synced'
+                                ? 'Saved Locally'
+                                : 'Submitted At',
+                            dateFormat.format(report.reportedAt.toLocal()),
+                          ),
+                          if (report.resolvedAt != null)
+                            _buildInfoRow(
+                              Icons.check_circle_outline_rounded,
+                              'Resolved At',
+                              dateFormat.format(report.resolvedAt!.toLocal()),
+                            ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            child: Divider(
+                              height: 1,
+                              color: ReportingTheme.border,
+                            ),
+                          ),
+                          Text(
+                            'DESCRIPTION',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.8,
+                              color: ReportingTheme.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: ReportingTheme.background,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: ReportingTheme.border,
+                                width: ReportingTheme.borderWidth,
+                              ),
+                            ),
+                            child: Text(
+                              report.description,
+                              style: TextStyle(
+                                fontSize: 14,
+                                height: 1.5,
+                                color: ReportingTheme.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    _buildInfoRow(
-                      Icons.category_outlined,
-                      'Category',
-                      report.categoryName ?? report.issueCategoryId,
-                    ),
-                    _buildInfoRow(
-                      Icons.location_on_outlined,
-                      'Location',
-                      report.locationName ?? report.locationId,
-                    ),
-                    if (report.assetId != null)
-                      _buildInfoRow(
-                        Icons.devices_other_outlined,
-                        'Asset',
-                        report.assetName ?? report.assetId!,
-                      ),
-                    _buildInfoRow(
-                      Icons.access_time,
-                      'Submitted At',
-                      dateFormat.format(report.reportedAt.toLocal()),
-                    ),
-                    if (report.resolvedAt != null)
-                      _buildInfoRow(
-                        Icons.check_circle_outline,
-                        'Resolved At',
-                        dateFormat.format(report.resolvedAt!.toLocal()),
-                      ),
-                    const Divider(height: 24),
-                    Text(
-                      'Description',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(report.description),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 12),
-            if (report.currentStatus == 'pending')
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.red.shade700,
-                  side: BorderSide(color: Colors.red.shade700),
+            const SizedBox(height: 14),
+
+            // Permitted Actions or WorkOrder Lock Notice
+            if (report.currentStatus == 'pending' && hasWorkOrder)
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: ReportingUi.cardDecoration(
+                  color: ReportingTheme.surface,
+                  borderColor: ReportingTheme.border,
+                  radius: 14,
                 ),
-                onPressed: provider.isSubmitting
-                    ? null
-                    : () => _showTransitionDialog(
-                  report: report,
-                  isCancel: true,
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.lock_outline_rounded,
+                      color: ReportingTheme.textSecondary,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Report Locked for Processing',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: ReportingTheme.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'A WorkOrder has already been created. Editing and cancellation are disabled.',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: ReportingTheme.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                icon: const Icon(Icons.cancel_outlined),
-                label: const Text('Cancel Report'),
+              ),
+            if (report.currentStatus == 'pending' && !hasWorkOrder)
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 46,
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: ReportingTheme.buttonPrimary,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: (!canEditOrCancel || provider.isSubmitting)
+                            ? null
+                            : () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => CreateReportScreen(
+                                reporterId: widget.userId,
+                                editingReport: report,
+                              ),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        label: const Text(
+                          'Edit Report',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: SizedBox(
+                      height: 46,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: cancelColor,
+                          backgroundColor: ReportingTheme.surface,
+                          side: BorderSide(
+                            color: cancelColor.withValues(alpha: 0.65),
+                            width: ReportingTheme.borderWidth,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: (!canEditOrCancel || provider.isSubmitting)
+                            ? null
+                            : () => _showTransitionDialog(
+                          report: report,
+                          isCancel: true,
+                        ),
+                        icon: const Icon(Icons.cancel_outlined, size: 18),
+                        label: const Text(
+                          'Cancel Report',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             if (report.currentStatus == 'resolved')
-              FilledButton.icon(
-                onPressed: provider.isSubmitting
-                    ? null
-                    : () => _showTransitionDialog(
-                  report: report,
-                  isCancel: false,
-                ),
-                icon: const Icon(Icons.refresh),
-                label: const Text('Reopen Issue'),
-              ),
-            const SizedBox(height: 20),
-            Text(
-              'Status History',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 8),
-            if (provider.reportHistory.isEmpty)
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.fiber_new),
-                  title: const Text('Submitted (Pending)'),
-                  subtitle:
-                  Text(dateFormat.format(report.reportedAt.toLocal())),
-                ),
-              )
-            else
-              ...provider.reportHistory.map(
-                    (item) => Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.history),
-                    title: Text(
-                      item.oldStatus != null
-                          ? '${_formatStatusLabel(item.oldStatus!)} -> ${_formatStatusLabel(item.newStatus)}'
-                          : _formatStatusLabel(item.newStatus),
+              SizedBox(
+                height: 46,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: ReportingTheme.buttonPrimary,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(dateFormat.format(item.changedAt.toLocal())),
-                        if (item.note != null && item.note!.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text('Note: ${item.note}'),
-                          ),
-                      ],
-                    ),
+                  ),
+                  onPressed: provider.isSubmitting
+                      ? null
+                      : () => _showTransitionDialog(
+                    report: report,
+                    isCancel: false,
+                  ),
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text(
+                    'Reopen Issue',
+                    style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
               ),
+
+            const SizedBox(height: 22),
+            Text(
+              'Status Timeline',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: ReportingTheme.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // Connected Vertical Timeline Card
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: ReportingUi.cardDecoration(radius: 16),
+              child: provider.reportHistory.isEmpty
+                  ? _buildTimelineNode(
+                title: 'Submitted (Pending)',
+                timestamp: dateFormat.format(report.reportedAt.toLocal()),
+                dotColor: ReportingUi.statusColor('pending'),
+                isLast: true,
+              )
+                  : Column(
+                children: [
+                  for (int i = 0; i < provider.reportHistory.length; i++)
+                    _buildTimelineNode(
+                      title: provider.reportHistory[i].oldStatus != null
+                          ? '${ReportingUi.formatLabel(provider.reportHistory[i].oldStatus!)} ->${ReportingUi.formatLabel(provider.reportHistory[i].newStatus)}'
+                          : ReportingUi.formatLabel(
+                        provider.reportHistory[i].newStatus,
+                      ),
+                      timestamp: dateFormat.format(
+                        provider.reportHistory[i].changedAt.toLocal(),
+                      ),
+                      note: provider.reportHistory[i].note,
+                      dotColor: ReportingUi.statusColor(
+                        provider.reportHistory[i].newStatus,
+                      ),
+                      isLast: i == provider.reportHistory.length - 1,
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
           ],
         ),
       ),
@@ -293,20 +541,137 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
 
   Widget _buildInfoRow(IconData icon, String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 18, color: Colors.grey.shade700),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 95,
-            child: Text(
-              '$label:',
-              style: const TextStyle(fontWeight: FontWeight.w600),
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: ReportingTheme.primarySoft,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: 16, color: ReportingTheme.primary),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                    color: ReportingTheme.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: ReportingTheme.textPrimary,
+                  ),
+                ),
+              ],
             ),
           ),
-          Expanded(child: Text(value)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTimelineNode({
+    required String title,
+    required String timestamp,
+    String? note,
+    required Color dotColor,
+    required bool isLast,
+  }) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 24,
+            child: Column(
+              children: [
+                Container(
+                  margin: const EdgeInsets.only(top: 3),
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: dotColor,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: dotColor.withValues(alpha: 0.28),
+                      width: 3,
+                    ),
+                  ),
+                ),
+                if (!isLast)
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      color: ReportingTheme.border,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: isLast ? 0 : 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: ReportingTheme.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    timestamp,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: ReportingTheme.textSecondary,
+                    ),
+                  ),
+                  if (note != null && note.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: ReportingTheme.background,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: ReportingTheme.border),
+                      ),
+                      child: Text(
+                        note,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: ReportingTheme.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );

@@ -2,16 +2,23 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tarfix/features/reporting/models/reporting_models.dart';
 import 'package:tarfix/features/reporting/providers/reporting_provider.dart';
+import 'package:tarfix/features/reporting/widgets/reporting_ui.dart';
 
-// Form screen for submitting or saving a draft maintenance report (supports offline mode).
+// Polished form screen for creating, editing a pending report, or resuming a local draft.
 class CreateReportScreen extends StatefulWidget {
   final String reporterId;
   final ReportDraft? initialDraft;
+  final MaintenanceReport? editingReport;
+  final String? initialLocationId;
+  final String? initialAssetId;
 
   const CreateReportScreen({
     super.key,
     required this.reporterId,
     this.initialDraft,
+    this.editingReport,
+    this.initialLocationId,
+    this.initialAssetId,
   });
 
   @override
@@ -25,31 +32,63 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
 
   String? _draftId;
   String? _selectedCategoryId;
-  String? _selectedLocationId;
+
+  // Cascading location hierarchy state: Building -> Floor -> Room
+  String? _selectedBuildingId;
+  String? _selectedFloorId;
+  String? _selectedRoomId;
+
   String? _selectedAssetId;
   bool _hasUnsavedChanges = false;
+
+  bool get _isEditMode => widget.editingReport != null;
+
+  String? get _effectiveLocationId =>
+      _selectedRoomId ?? _selectedFloorId ?? _selectedBuildingId;
 
   @override
   void initState() {
     super.initState();
-    final draft = widget.initialDraft;
-    if (draft != null) {
+
+    String? seedLocationId;
+    if (widget.editingReport != null) {
+      final report = widget.editingReport!;
+      _selectedCategoryId = report.issueCategoryId;
+      seedLocationId = report.locationId;
+      _selectedAssetId = report.assetId;
+      _titleController.text = report.title;
+      _descriptionController.text = report.description;
+    } else if (widget.initialDraft != null) {
+      final draft = widget.initialDraft!;
       _draftId = draft.draftId;
       _selectedCategoryId = draft.issueCategoryId;
-      _selectedLocationId = draft.locationId;
+      seedLocationId = draft.locationId;
       _selectedAssetId = draft.assetId;
       _titleController.text = draft.title;
       _descriptionController.text = draft.description;
-
-      if (_selectedLocationId != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          context.read<ReportingProvider>().loadAssetsForLocation(
-            _selectedLocationId,
-            userId: widget.reporterId,
-          );
-        });
-      }
+    } else {
+      seedLocationId = widget.initialLocationId;
+      _selectedAssetId = widget.initialAssetId;
     }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final provider = context.read<ReportingProvider>();
+      if (seedLocationId != null && seedLocationId.isNotEmpty) {
+        final resolved = provider.resolveLocationHierarchy(seedLocationId);
+        setState(() {
+          _selectedBuildingId = resolved.buildingId;
+          _selectedFloorId = resolved.floorId;
+          _selectedRoomId = resolved.roomId;
+        });
+        provider.loadAssetsForLocation(
+          seedLocationId,
+          userId: widget.reporterId,
+        );
+      } else {
+        provider.loadAssetsForLocation(null);
+      }
+    });
 
     _titleController.addListener(_markDirty);
     _descriptionController.addListener(_markDirty);
@@ -72,14 +111,80 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
     super.dispose();
   }
 
-  Widget _withMaterialLocalizations(Widget child) {
-    return Localizations(
-      locale: const Locale('en', 'US'),
-      delegates: const [
-        DefaultMaterialLocalizations.delegate,
-        DefaultWidgetsLocalizations.delegate,
-      ],
-      child: child,
+  InputDecoration _fieldDecoration({
+    required String label,
+    String? hint,
+    String? helper,
+    IconData? prefixIcon,
+    Widget? suffixIcon,
+    bool alignLabelWithHint = false,
+  }) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      helperText: helper,
+      labelStyle: TextStyle(color: ReportingTheme.textSecondary),
+      hintStyle: TextStyle(color: ReportingTheme.textSecondary),
+      helperStyle: TextStyle(color: ReportingTheme.textSecondary),
+      alignLabelWithHint: alignLabelWithHint,
+      filled: true,
+      fillColor: ReportingTheme.background,
+      prefixIcon: prefixIcon != null
+          ? Icon(prefixIcon, size: 20, color: ReportingTheme.primary)
+          : null,
+      suffixIcon: suffixIcon,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(
+          color: ReportingTheme.border,
+          width: ReportingTheme.borderWidth,
+        ),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(
+          color: ReportingTheme.border,
+          width: ReportingTheme.borderWidth,
+        ),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: ReportingTheme.primary, width: 1.8),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFDC2626)),
+      ),
+    );
+  }
+
+  Widget _buildSectionHeader(IconData icon, String title) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Row(
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: ReportingTheme.primarySoft,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: 16, color: ReportingTheme.primary),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.6,
+              color: ReportingTheme.textPrimary,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -87,9 +192,10 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
       _titleController.text.trim().isNotEmpty ||
           _descriptionController.text.trim().isNotEmpty ||
           _selectedCategoryId != null ||
-          _selectedLocationId != null;
+          _effectiveLocationId != null;
 
   Future<bool> _handleSaveDraft({bool closeAfterSave = false}) async {
+    if (_isEditMode) return false;
     if (!_hasAnyInput) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Nothing to save as a draft yet.')),
@@ -101,7 +207,7 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
     final saved = await provider.saveDraft(
       draftId: _draftId,
       userId: widget.reporterId,
-      locationId: _selectedLocationId,
+      locationId: _effectiveLocationId,
       assetId: _selectedAssetId,
       issueCategoryId: _selectedCategoryId,
       title: _titleController.text,
@@ -127,7 +233,7 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(provider.errorMessage ?? 'Failed to save draft.'),
-        backgroundColor: Colors.red.shade700,
+        backgroundColor: const Color(0xFFDC2626),
       ),
     );
     return false;
@@ -139,30 +245,59 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
       return;
     }
 
+    final isDark = ReportingAccessibility.instance.isDarkMode;
     final action = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => _withMaterialLocalizations(
+      builder: (dialogContext) => ReportingUi.withLocalizations(
         AlertDialog(
-          title: const Text('Unsaved Changes'),
-          content: const Text(
-            'You have unsaved report details. Save as a local draft or discard before leaving?',
+          backgroundColor: ReportingTheme.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(
+              color: ReportingTheme.border,
+              width: ReportingTheme.borderWidth,
+            ),
+          ),
+          title: Text(
+            'Unsaved Changes',
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: ReportingTheme.textPrimary,
+            ),
+          ),
+          content: Text(
+            _isEditMode
+                ? 'You have unsaved edits to this report. Discard changes before leaving?'
+                : 'You have unsaved report details. Save as a local draft or discard before leaving?',
+            style: TextStyle(color: ReportingTheme.textSecondary),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop('stay'),
-              child: const Text('Keep Editing'),
+              child: Text(
+                'Keep Editing',
+                style: TextStyle(color: ReportingTheme.textSecondary),
+              ),
             ),
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop('discard'),
               child: Text(
                 'Discard',
-                style: TextStyle(color: Colors.red.shade700),
+                style: TextStyle(
+                  color:
+                  isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626),
+                ),
               ),
             ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop('draft'),
-              child: const Text('Save Draft'),
-            ),
+            if (!_isEditMode)
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: ReportingTheme.buttonPrimary,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () => Navigator.of(dialogContext).pop('draft'),
+                child: const Text('Save Draft'),
+              ),
           ],
         ),
       ),
@@ -179,14 +314,247 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
     }
   }
 
+  Future<void> _openAssetSearchSheet(List<AssetItem> assets) async {
+    String query = '';
+
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: ReportingTheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => ReportingUi.withLocalizations(
+        StatefulBuilder(
+          builder: (context, setSheetState) {
+            final q = query.trim().toLowerCase();
+            final filtered = assets.where((a) {
+              if (q.isEmpty) return true;
+              return a.assetName.toLowerCase().contains(q) ||
+                  a.assetCode.toLowerCase().contains(q);
+            }).toList();
+
+            return SafeArea(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  left: 16,
+                  right: 16,
+                  top: 10,
+                  bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+                ),
+                child: SizedBox(
+                  height: MediaQuery.of(context).size.height * 0.58,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          margin: const EdgeInsets.only(bottom: 14),
+                          decoration: BoxDecoration(
+                            color: ReportingTheme.border,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                      Text(
+                        'Select Affected Asset',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: ReportingTheme.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        style: TextStyle(color: ReportingTheme.textPrimary),
+                        decoration: _fieldDecoration(
+                          label: 'Search Asset',
+                          hint: 'Search by asset code or name...',
+                          prefixIcon: Icons.search_rounded,
+                        ),
+                        onChanged: (val) {
+                          setSheetState(() {
+                            query = val;
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      Expanded(
+                        child: ListView(
+                          children: [
+                            Container(
+                              decoration: BoxDecoration(
+                                color: _selectedAssetId == null
+                                    ? ReportingTheme.primarySoft
+                                    : ReportingTheme.background,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: _selectedAssetId == null
+                                      ? ReportingTheme.primary
+                                      : ReportingTheme.border,
+                                ),
+                              ),
+                              child: ListTile(
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                leading: Icon(
+                                  Icons.block_rounded,
+                                  color: ReportingTheme.textSecondary,
+                                ),
+                                title: Text(
+                                  'None / General Facility Issue',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: ReportingTheme.textPrimary,
+                                  ),
+                                ),
+                                trailing: _selectedAssetId == null
+                                    ? Icon(
+                                  Icons.check_circle_rounded,
+                                  color: ReportingTheme.primary,
+                                )
+                                    : null,
+                                onTap: () => Navigator.of(sheetContext).pop(''),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            if (filtered.isEmpty)
+                              ReportingUi.emptyState(
+                                icon: Icons.devices_other_outlined,
+                                title: 'No matching assets',
+                                subtitle:
+                                'Try a different keyword or select "None" for general facility issues.',
+                              )
+                            else
+                              ...filtered.map((asset) {
+                                final isSelected =
+                                    _selectedAssetId == asset.assetId;
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: 8),
+                                  decoration: ReportingUi.cardDecoration(
+                                    color: isSelected
+                                        ? ReportingTheme.primarySoft
+                                        : ReportingTheme.surface,
+                                    borderColor: isSelected
+                                        ? ReportingTheme.primary
+                                        : ReportingTheme.border,
+                                    radius: 12,
+                                  ),
+                                  child: ListTile(
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    leading: Container(
+                                      width: 36,
+                                      height: 36,
+                                      decoration: BoxDecoration(
+                                        color: ReportingTheme.primarySoft,
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Icon(
+                                        Icons.devices_other_outlined,
+                                        size: 18,
+                                        color: ReportingTheme.primary,
+                                      ),
+                                    ),
+                                    title: Text(
+                                      asset.assetName,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        color: ReportingTheme.textPrimary,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      '${asset.assetCode} • Condition: ${ReportingUi.formatLabel(asset.condition)}',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: ReportingTheme.textSecondary,
+                                      ),
+                                    ),
+                                    trailing: isSelected
+                                        ? Icon(
+                                      Icons.check_circle_rounded,
+                                      color: ReportingTheme.primary,
+                                    )
+                                        : null,
+                                    onTap: () => Navigator.of(sheetContext)
+                                        .pop(asset.assetId),
+                                  ),
+                                );
+                              }),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+
+    if (chosen == null || !mounted) return;
+    setState(() {
+      _selectedAssetId = chosen.isEmpty ? null : chosen;
+      _hasUnsavedChanges = true;
+    });
+  }
+
   Future<void> _handleSubmit() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_selectedCategoryId == null || _selectedLocationId == null) return;
+    final locationId = _effectiveLocationId;
+    if (_selectedCategoryId == null || locationId == null) return;
 
     final provider = context.read<ReportingProvider>();
+
+    if (_isEditMode) {
+      final updated = await provider.updatePendingReport(
+        existingReport: widget.editingReport!,
+        userId: widget.reporterId,
+        locationId: locationId,
+        assetId: _selectedAssetId,
+        issueCategoryId: _selectedCategoryId!,
+        title: _titleController.text,
+        description: _descriptionController.text,
+      );
+
+      if (!mounted) return;
+
+      if (updated != null) {
+        setState(() {
+          _hasUnsavedChanges = false;
+        });
+        final isSynced = updated.syncStatus == 'synced';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isSynced
+                  ? 'Report updated (${updated.reportCode}).'
+                  : 'Offline: Edits saved locally (Pending Sync).',
+            ),
+            backgroundColor: isSynced ? null : const Color(0xFFB45309),
+          ),
+        );
+        Navigator.of(context).pop();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(provider.errorMessage ?? 'Failed to update report.'),
+            backgroundColor: const Color(0xFFDC2626),
+          ),
+        );
+      }
+      return;
+    }
+
     final created = await provider.submitReport(
       reporterId: widget.reporterId,
-      locationId: _selectedLocationId!,
+      locationId: locationId,
       assetId: _selectedAssetId,
       issueCategoryId: _selectedCategoryId!,
       title: _titleController.text,
@@ -208,7 +576,7 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
                 ? 'Report submitted (${created.reportCode}).'
                 : 'Offline: Saved locally (Pending Sync) as ${created.reportCode}.',
           ),
-          backgroundColor: isSynced ? null : Colors.amber.shade900,
+          backgroundColor: isSynced ? null : const Color(0xFFB45309),
         ),
       );
       Navigator.of(context).pop();
@@ -216,7 +584,7 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(provider.errorMessage ?? 'Failed to submit report.'),
-          backgroundColor: Colors.red.shade700,
+          backgroundColor: const Color(0xFFDC2626),
         ),
       );
     }
@@ -230,16 +598,40 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
         .any((c) => c.issueCategoryId == _selectedCategoryId)
         ? _selectedCategoryId
         : null;
-    final validLocationId = provider.locations
-        .any((l) => l.locationId == _selectedLocationId)
-        ? _selectedLocationId
-        : null;
-    final validAssetId = provider.locationAssets
-        .any((a) => a.assetId == _selectedAssetId)
-        ? _selectedAssetId
+
+    final buildings = provider.getBuildingLocations();
+    final validBuildingId =
+    buildings.any((b) => b.locationId == _selectedBuildingId)
+        ? _selectedBuildingId
         : null;
 
-    return _withMaterialLocalizations(
+    final floors = validBuildingId == null
+        ? <LocationItem>[]
+        : provider.getFloorLocations(validBuildingId);
+    final validFloorId = floors.any((f) => f.locationId == _selectedFloorId)
+        ? _selectedFloorId
+        : null;
+
+    final roomParentId = floors.isNotEmpty ? validFloorId : validBuildingId;
+    final rooms = roomParentId == null
+        ? <LocationItem>[]
+        : provider.getRoomLocations(roomParentId);
+    final validRoomId = rooms.any((r) => r.locationId == _selectedRoomId)
+        ? _selectedRoomId
+        : null;
+
+    final effectiveLocationId =
+        validRoomId ?? validFloorId ?? validBuildingId;
+
+    AssetItem? selectedAsset;
+    for (final a in provider.locationAssets) {
+      if (a.assetId == _selectedAssetId) {
+        selectedAsset = a;
+        break;
+      }
+    }
+
+    return ReportingUi.withLocalizations(
       PopScope(
         canPop: !_hasUnsavedChanges || !_hasAnyInput,
         onPopInvokedWithResult: (didPop, _) async {
@@ -247,174 +639,369 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
           await _confirmExit();
         },
         child: Scaffold(
+          backgroundColor: ReportingTheme.background,
           appBar: AppBar(
+            backgroundColor: ReportingTheme.surface,
+            foregroundColor: ReportingTheme.textPrimary,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
             title: Text(
-              _draftId != null
-                  ? 'Edit Report Draft'
-                  : 'Submit Maintenance Report',
+              _isEditMode
+                  ? 'Edit Report'
+                  : (_draftId != null ? 'Edit Draft' : 'New Report'),
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: ReportingTheme.textPrimary,
+              ),
             ),
             actions: [
-              TextButton.icon(
-                onPressed:
-                provider.isSubmitting ? null : () => _handleSaveDraft(),
-                icon: const Icon(Icons.save_outlined),
-                label: const Text('Save Draft'),
-              ),
+              if (!_isEditMode)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: TextButton.icon(
+                    style: TextButton.styleFrom(
+                      foregroundColor: ReportingTheme.primary,
+                      backgroundColor: ReportingTheme.primarySoft,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                    ),
+                    onPressed:
+                    provider.isSubmitting ? null : () => _handleSaveDraft(),
+                    icon: const Icon(Icons.save_outlined, size: 17),
+                    label: const Text(
+                      'Save Draft',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
             ],
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(1),
+              child: Container(height: 1, color: ReportingTheme.border),
+            ),
           ),
           body: Form(
             key: _formKey,
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                DropdownButtonFormField<String>(
-                  key: ValueKey('cat_$validCategoryId'),
-                  initialValue: validCategoryId,
-                  decoration: const InputDecoration(
-                    labelText: 'Issue Category *',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.category_outlined),
-                  ),
-                  items: provider.categories
-                      .map(
-                        (cat) => DropdownMenuItem<String>(
-                      value: cat.issueCategoryId,
-                      child: Text(cat.name),
-                    ),
-                  )
-                      .toList(),
-                  onChanged: (value) {
-                    setState(() {
-                      _selectedCategoryId = value;
-                      _hasUnsavedChanges = true;
-                    });
-                  },
-                  validator: (value) =>
-                  value == null ? 'Please select an issue category' : null,
-                ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  key: ValueKey('loc_$validLocationId'),
-                  initialValue: validLocationId,
-                  decoration: const InputDecoration(
-                    labelText: 'Location *',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.location_on_outlined),
-                  ),
-                  items: provider.locations
-                      .map(
-                        (loc) => DropdownMenuItem<String>(
-                      value: loc.locationId,
-                      child: Text('${loc.name} (${loc.locationType})'),
-                    ),
-                  )
-                      .toList(),
-                  onChanged: (value) {
-                    setState(() {
-                      _selectedLocationId = value;
-                      _selectedAssetId = null;
-                      _hasUnsavedChanges = true;
-                    });
-                    provider.loadAssetsForLocation(
-                      value,
-                      userId: widget.reporterId,
-                    );
-                  },
-                  validator: (value) =>
-                  value == null ? 'Please select a location' : null,
-                ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  key: ValueKey(
-                    'asset_${validLocationId}_${provider.locationAssets.length}_$validAssetId',
-                  ),
-                  initialValue: validAssetId,
-                  decoration: InputDecoration(
-                    labelText: 'Affected Asset (Optional)',
-                    border: const OutlineInputBorder(),
-                    prefixIcon: const Icon(Icons.devices_other_outlined),
-                    helperText: validLocationId == null
-                        ? 'Select a location first to view available assets'
-                        : (provider.locationAssets.isEmpty
-                        ? 'No registered assets found at this location'
-                        : null),
-                  ),
-                  items: [
-                    const DropdownMenuItem<String>(
-                      value: null,
-                      child: Text('None / General Facility Issue'),
-                    ),
-                    ...provider.locationAssets.map(
-                          (asset) => DropdownMenuItem<String>(
-                        value: asset.assetId,
-                        child: Text('${asset.assetCode} - ${asset.assetName}'),
+                // Card 1: Location & Asset
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: ReportingUi.cardDecoration(radius: 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildSectionHeader(
+                        Icons.location_on_outlined,
+                        'LOCATION & ASSET',
                       ),
-                    ),
-                  ],
-                  onChanged: validLocationId == null
-                      ? null
-                      : (value) {
-                    setState(() {
-                      _selectedAssetId = value;
-                      _hasUnsavedChanges = true;
-                    });
-                  },
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _titleController,
-                  decoration: const InputDecoration(
-                    labelText: 'Issue Title *',
-                    hintText: 'e.g., Air conditioner leaking water',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.title),
+                      DropdownButtonFormField<String>(
+                        key: ValueKey('bldg_$validBuildingId'),
+                        initialValue: validBuildingId,
+                        isExpanded: true,
+                        dropdownColor: ReportingTheme.surface,
+                        style: TextStyle(
+                          color: ReportingTheme.textPrimary,
+                          fontSize: 15,
+                        ),
+                        decoration: _fieldDecoration(
+                          label: 'Building / Primary Location *',
+                          prefixIcon: Icons.apartment_outlined,
+                        ),
+                        items: buildings
+                            .map(
+                              (loc) => DropdownMenuItem<String>(
+                            value: loc.locationId,
+                            child: Text(
+                              '${loc.name} (${ReportingUi.formatLabel(loc.locationType)})',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                            .toList(),
+                        onChanged: (value) {
+                          setState(() {
+                            _selectedBuildingId = value;
+                            _selectedFloorId = null;
+                            _selectedRoomId = null;
+                            _selectedAssetId = null;
+                            _hasUnsavedChanges = true;
+                          });
+                          provider.loadAssetsForLocation(
+                            value,
+                            userId: widget.reporterId,
+                          );
+                        },
+                        validator: (value) =>
+                        value == null ? 'Please select a building' : null,
+                      ),
+                      if (floors.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        DropdownButtonFormField<String>(
+                          key: ValueKey('floor_${validBuildingId}_$validFloorId'),
+                          initialValue: validFloorId,
+                          isExpanded: true,
+                          dropdownColor: ReportingTheme.surface,
+                          style: TextStyle(
+                            color: ReportingTheme.textPrimary,
+                            fontSize: 15,
+                          ),
+                          decoration: _fieldDecoration(
+                            label: 'Floor (Optional)',
+                            prefixIcon: Icons.layers_outlined,
+                          ),
+                          items: [
+                            const DropdownMenuItem<String>(
+                              value: null,
+                              child: Text('General Building Area'),
+                            ),
+                            ...floors.map(
+                                  (loc) => DropdownMenuItem<String>(
+                                value: loc.locationId,
+                                child: Text(
+                                  loc.name,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                          ],
+                          onChanged: (value) {
+                            setState(() {
+                              _selectedFloorId = value;
+                              _selectedRoomId = null;
+                              _selectedAssetId = null;
+                              _hasUnsavedChanges = true;
+                            });
+                            provider.loadAssetsForLocation(
+                              value ?? validBuildingId,
+                              userId: widget.reporterId,
+                            );
+                          },
+                        ),
+                      ],
+                      if (rooms.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        DropdownButtonFormField<String>(
+                          key: ValueKey('room_${roomParentId}_$validRoomId'),
+                          initialValue: validRoomId,
+                          isExpanded: true,
+                          dropdownColor: ReportingTheme.surface,
+                          style: TextStyle(
+                            color: ReportingTheme.textPrimary,
+                            fontSize: 15,
+                          ),
+                          decoration: _fieldDecoration(
+                            label: 'Room (Optional)',
+                            prefixIcon: Icons.meeting_room_outlined,
+                          ),
+                          items: [
+                            const DropdownMenuItem<String>(
+                              value: null,
+                              child: Text('Corridor / Shared Floor Area'),
+                            ),
+                            ...rooms.map(
+                                  (loc) => DropdownMenuItem<String>(
+                                value: loc.locationId,
+                                child: Text(
+                                  loc.name,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                          ],
+                          onChanged: (value) {
+                            setState(() {
+                              _selectedRoomId = value;
+                              _selectedAssetId = null;
+                              _hasUnsavedChanges = true;
+                            });
+                            provider.loadAssetsForLocation(
+                              value ?? validFloorId ?? validBuildingId,
+                              userId: widget.reporterId,
+                            );
+                          },
+                        ),
+                      ],
+                      const SizedBox(height: 14),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: effectiveLocationId == null
+                            ? null
+                            : () => _openAssetSearchSheet(
+                          provider.locationAssets,
+                        ),
+                        child: InputDecorator(
+                          decoration: _fieldDecoration(
+                            label: 'Affected Asset (Optional)',
+                            prefixIcon: Icons.devices_other_outlined,
+                            helper: effectiveLocationId == null
+                                ? 'Select a location first to search registered assets'
+                                : (provider.locationAssets.isEmpty
+                                ? 'No registered assets found at this location'
+                                : 'Tap to search ${provider.locationAssets.length} asset(s) here'),
+                            suffixIcon: _selectedAssetId != null
+                                ? IconButton(
+                              tooltip: 'Clear Asset',
+                              icon: Icon(
+                                Icons.clear_rounded,
+                                color: ReportingTheme.textSecondary,
+                              ),
+                              onPressed: () {
+                                setState(() {
+                                  _selectedAssetId = null;
+                                  _hasUnsavedChanges = true;
+                                });
+                              },
+                            )
+                                : Icon(
+                              Icons.search_rounded,
+                              color: ReportingTheme.textSecondary,
+                            ),
+                          ),
+                          child: Text(
+                            selectedAsset != null
+                                ? '${selectedAsset.assetCode} - ${selectedAsset.assetName}'
+                                : 'None / General Facility Issue',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: effectiveLocationId == null
+                                  ? ReportingTheme.textSecondary
+                                  : ReportingTheme.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  textInputAction: TextInputAction.next,
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Please enter a short issue title';
-                    }
-                    if (value.trim().length < 5) {
-                      return 'Title must be at least 5 characters';
-                    }
-                    return null;
-                  },
                 ),
+
                 const SizedBox(height: 16),
-                TextFormField(
-                  controller: _descriptionController,
-                  decoration: const InputDecoration(
-                    labelText: 'Detailed Description *',
-                    hintText:
-                    'Describe the problem, severity, and exact spot...',
-                    border: OutlineInputBorder(),
-                    alignLabelWithHint: true,
+
+                // Card 2: Issue Details
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: ReportingUi.cardDecoration(radius: 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildSectionHeader(
+                        Icons.report_problem_outlined,
+                        'ISSUE DETAILS',
+                      ),
+                      DropdownButtonFormField<String>(
+                        key: ValueKey('cat_$validCategoryId'),
+                        initialValue: validCategoryId,
+                        isExpanded: true,
+                        dropdownColor: ReportingTheme.surface,
+                        style: TextStyle(
+                          color: ReportingTheme.textPrimary,
+                          fontSize: 15,
+                        ),
+                        decoration: _fieldDecoration(
+                          label: 'Issue Category *',
+                          prefixIcon: Icons.category_outlined,
+                        ),
+                        items: provider.categories
+                            .map(
+                              (cat) => DropdownMenuItem<String>(
+                            value: cat.issueCategoryId,
+                            child: Text(cat.name),
+                          ),
+                        )
+                            .toList(),
+                        onChanged: (value) {
+                          setState(() {
+                            _selectedCategoryId = value;
+                            _hasUnsavedChanges = true;
+                          });
+                        },
+                        validator: (value) => value == null
+                            ? 'Please select an issue category'
+                            : null,
+                      ),
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: _titleController,
+                        style: TextStyle(color: ReportingTheme.textPrimary),
+                        decoration: _fieldDecoration(
+                          label: 'Issue Title *',
+                          hint: 'e.g., Air conditioner leaking water',
+                          prefixIcon: Icons.title_rounded,
+                        ),
+                        textInputAction: TextInputAction.next,
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) {
+                            return 'Please enter a short issue title';
+                          }
+                          if (value.trim().length < 5) {
+                            return 'Title must be at least 5 characters';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: _descriptionController,
+                        style: TextStyle(color: ReportingTheme.textPrimary),
+                        decoration: _fieldDecoration(
+                          label: 'Detailed Description *',
+                          hint:
+                          'Describe the problem, severity, and exact spot...',
+                          alignLabelWithHint: true,
+                        ),
+                        maxLines: 5,
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) {
+                            return 'Please provide a detailed description';
+                          }
+                          return null;
+                        },
+                      ),
+                    ],
                   ),
-                  maxLines: 5,
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Please provide a detailed description';
-                    }
-                    return null;
-                  },
                 ),
-                const SizedBox(height: 24),
+
+                const SizedBox(height: 22),
                 SizedBox(
-                  height: 48,
+                  height: 52,
                   child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: ReportingTheme.buttonPrimary,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      elevation: 1,
+                    ),
                     onPressed: provider.isSubmitting ? null : _handleSubmit,
                     icon: provider.isSubmitting
                         ? const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
                     )
-                        : const Icon(Icons.send),
+                        : Icon(_isEditMode
+                        ? Icons.check_rounded
+                        : Icons.send_rounded),
                     label: Text(
-                      provider.isSubmitting ? 'Submitting...' : 'Submit Report',
+                      provider.isSubmitting
+                          ? (_isEditMode ? 'Saving...' : 'Submitting...')
+                          : (_isEditMode ? 'Save Changes' : 'Submit Report'),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
+                const SizedBox(height: 16),
               ],
             ),
           ),
