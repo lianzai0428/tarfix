@@ -430,12 +430,10 @@ class ReportingRepository {
             whereArgs: [reporterId, report.reportId],
           );
         } else if (report.syncStatus == 'pending_update') {
-          // Guard pending edits/cancellations against WorkOrders created while offline.
           if (report.currentStatus == 'pending' ||
               report.currentStatus == 'cancelled') {
             final hasWorkOrder = await hasWorkOrderForReport(report.reportId);
             if (hasWorkOrder) {
-              // Drop conflicting local mutation so authoritative remote state is pulled.
               await db.update(
                 'cached_reports',
                 {'sync_status': 'synced'},
@@ -711,6 +709,121 @@ class ReportingRepository {
           .eq('user_id', userId);
     } catch (_) {
       // Local read state is already saved; remote sync will refresh later.
+    }
+  }
+
+  // --- Read-Only Announcements (M3 Interface Contract) ---
+
+  Future<List<AnnouncementItem>> syncAndGetAnnouncements(String userId) async {
+    final db = await LocalDatabase().database;
+
+    try {
+      String? userCampusId;
+      try {
+        final profile = await _supabase
+            .from('user_profiles')
+            .select('campus_id')
+            .eq('user_id', userId)
+            .maybeSingle();
+        userCampusId = profile?['campus_id'] as String?;
+      } catch (_) {
+        // Continue without campus filter if profile lookup fails.
+      }
+
+      final remoteRaw = await _supabase
+          .from('announcements')
+          .select()
+          .order('published_at', ascending: false);
+
+      final allItems = (remoteRaw as List)
+          .map((e) => AnnouncementItem.fromMap(Map<String, dynamic>.from(e)))
+          .toList();
+
+      // Filter announcements relevant to Reporters (all, reporter role, or user's campus).
+      final relevantItems = allItems.where((a) {
+        final type = a.targetType.toLowerCase();
+        final target = (a.targetId ?? '').toLowerCase();
+        if (type == 'all' || type.isEmpty) return true;
+        if (type == 'role') {
+          return target.isEmpty || target == 'reporter';
+        }
+        if (type == 'campus') {
+          if (userCampusId == null || userCampusId.isEmpty) return true;
+          return target.isEmpty || target == userCampusId.toLowerCase();
+        }
+        return true;
+      }).toList();
+
+      await db.transaction((txn) async {
+        await txn.delete(
+          'cached_announcements',
+          where: 'user_id = ?',
+          whereArgs: [userId],
+        );
+        for (final item in relevantItems) {
+          await txn.insert(
+            'cached_announcements',
+            item.toSqliteMap(userId),
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+      });
+
+      return relevantItems;
+    } catch (_) {
+      final rows = await db.query(
+        'cached_announcements',
+        where: 'user_id = ?',
+        whereArgs: [userId],
+        orderBy: 'published_at DESC',
+      );
+      return rows.map(AnnouncementItem.fromMap).toList();
+    }
+  }
+
+  // --- Read-Only Maintenance Events (M2 Interface Contract) ---
+
+  Future<List<MaintenanceEventItem>> syncAndGetMaintenanceEvents(
+      String userId,
+      ) async {
+    final db = await LocalDatabase().database;
+
+    try {
+      final remoteRaw = await _supabase
+          .from('maintenance_events')
+          .select()
+          .order('start_at', ascending: true);
+
+      final items = (remoteRaw as List)
+          .map(
+              (e) => MaintenanceEventItem.fromMap(Map<String, dynamic>.from(e)))
+          .where((e) => e.status.toLowerCase() != 'cancelled')
+          .toList();
+
+      await db.transaction((txn) async {
+        await txn.delete(
+          'cached_maintenance_events',
+          where: 'user_id = ?',
+          whereArgs: [userId],
+        );
+        for (final item in items) {
+          await txn.insert(
+            'cached_maintenance_events',
+            item.toSqliteMap(userId),
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+      });
+
+      return items;
+    } catch (_) {
+      final rows = await db.query(
+        'cached_maintenance_events',
+        where: 'user_id = ?',
+        whereArgs: [userId],
+        orderBy: 'start_at ASC',
+      );
+      return rows.map(MaintenanceEventItem.fromMap).toList();
     }
   }
 }

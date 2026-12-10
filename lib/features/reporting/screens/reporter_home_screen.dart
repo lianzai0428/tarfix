@@ -4,13 +4,14 @@ import 'package:provider/provider.dart';
 import 'package:tarfix/core/database/supabase_config.dart';
 import 'package:tarfix/features/reporting/models/reporting_models.dart';
 import 'package:tarfix/features/reporting/providers/reporting_provider.dart';
+import 'package:tarfix/features/reporting/screens/announcements_events_screen.dart';
 import 'package:tarfix/features/reporting/screens/create_report_screen.dart';
 import 'package:tarfix/features/reporting/screens/drafts_screen.dart';
 import 'package:tarfix/features/reporting/screens/location_asset_browser_screen.dart';
 import 'package:tarfix/features/reporting/screens/notifications_screen.dart';
 import 'package:tarfix/features/reporting/screens/report_detail_screen.dart';
 
-// Main dashboard for Reporters to view, filter, sync, browse resources, and create reports.
+// Main dashboard for Reporters to view updates, filter/sync reports, browse resources, and create reports.
 class ReporterHomeScreen extends StatefulWidget {
   final String? reporterId;
   final VoidCallback? onSignOut;
@@ -93,6 +94,73 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
     );
   }
 
+  Widget _buildCampusUpdatesBanner(
+      BuildContext context,
+      ReportingProvider provider,
+      ) {
+    final latestAnnouncement =
+    provider.announcements.isNotEmpty ? provider.announcements.first : null;
+    final activeEventCount = provider.activeEvents.length;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 2),
+      child: Card(
+        color: Colors.deepPurple.shade50,
+        margin: EdgeInsets.zero,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => AnnouncementsEventsScreen(
+                  userId: _effectiveReporterId,
+                ),
+              ),
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.campaign_outlined,
+                  color: Colors.deepPurple,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        latestAnnouncement != null
+                            ? latestAnnouncement.title
+                            : 'Campus Announcements & Events',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${provider.announcements.length} announcement(s) • $activeEventCount active/scheduled event(s)',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Colors.grey.shade700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right, color: Colors.deepPurple),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ReportingProvider>();
@@ -101,7 +169,7 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
     return _withMaterialLocalizations(
       Scaffold(
         appBar: AppBar(
-          title: const Text('TARFix - My Reports'),
+          title: const Text('My Reports'),
           actions: [
             IconButton(
               tooltip: 'Browse Locations & Assets',
@@ -191,6 +259,7 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
                   ],
                 ),
               ),
+            _buildCampusUpdatesBanner(context, provider),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),

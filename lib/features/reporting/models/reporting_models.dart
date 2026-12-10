@@ -365,3 +365,105 @@ class NotificationItem {
     };
   }
 }
+
+class AnnouncementItem {
+  final String announcementId;
+  final String title;
+  final String message;
+  final String category;
+  final String? eventId;
+  final String targetType; // 'all' | 'campus' | 'role'
+  final String? targetId;
+  final DateTime publishedAt;
+  final String createdBy;
+
+  AnnouncementItem({
+    required this.announcementId,
+    required this.title,
+    required this.message,
+    required this.category,
+    this.eventId,
+    required this.targetType,
+    this.targetId,
+    required this.publishedAt,
+    required this.createdBy,
+  });
+
+  factory AnnouncementItem.fromMap(Map<String, dynamic> map) {
+    return AnnouncementItem(
+      announcementId: map['announcement_id'] as String,
+      title: map['title'] as String,
+      message: (map['message'] as String?) ?? '',
+      category: (map['category'] as String?) ?? 'General',
+      eventId: map['event_id'] as String?,
+      targetType: (map['target_type'] as String?) ?? 'all',
+      targetId: map['target_id'] as String?,
+      publishedAt: DateTime.parse(map['published_at'] as String),
+      createdBy: (map['created_by'] as String?) ?? '',
+    );
+  }
+
+  Map<String, dynamic> toSqliteMap(String userId) {
+    return {
+      'user_id': userId,
+      'announcement_id': announcementId,
+      'title': title,
+      'message': message,
+      'category': category,
+      'event_id': eventId,
+      'target_type': targetType,
+      'target_id': targetId,
+      'published_at': publishedAt.toUtc().toIso8601String(),
+      'created_by': createdBy,
+    };
+  }
+}
+
+class MaintenanceEventItem {
+  final String eventId;
+  final String title;
+  final String eventCategory;
+  final String locationId;
+  final DateTime startAt;
+  final DateTime endAt;
+  final String status; // 'scheduled' | 'ongoing' | 'ended' | 'cancelled'
+  final String createdBy;
+
+  MaintenanceEventItem({
+    required this.eventId,
+    required this.title,
+    required this.eventCategory,
+    required this.locationId,
+    required this.startAt,
+    required this.endAt,
+    required this.status,
+    required this.createdBy,
+  });
+
+  factory MaintenanceEventItem.fromMap(Map<String, dynamic> map) {
+    return MaintenanceEventItem(
+      eventId: map['event_id'] as String,
+      title: map['title'] as String,
+      eventCategory: (map['event_category'] as String?) ?? 'Maintenance',
+      locationId: map['location_id'] as String,
+      startAt: DateTime.parse(map['start_at'] as String),
+      endAt: DateTime.parse(map['end_at'] as String),
+      status: (map['status'] as String?) ?? 'scheduled',
+      createdBy: (map['created_by'] as String?) ?? '',
+    );
+  }
+
+  Map<String, dynamic> toSqliteMap(String userId) {
+    return {
+      'user_id': userId,
+      'event_id': eventId,
+      'title': title,
+      'event_category': eventCategory,
+      'location_id': locationId,
+      'start_at': startAt.toUtc().toIso8601String(),
+      'end_at': endAt.toUtc().toIso8601String(),
+      'status': status,
+      'created_by': createdBy,
+    };
+  }
+}

@@ -16,7 +16,7 @@ class ResolvedLocationHierarchy {
   });
 }
 
-// State management for the Reporting module (M1): reports, drafts, hierarchy, assets, and notifications.
+// State management for the Reporting module (M1): reports, drafts, hierarchy, assets, notifications, and campus updates.
 class ReportingProvider extends ChangeNotifier {
   final ReportingRepository _repository;
   final Uuid _uuid;
@@ -35,6 +35,8 @@ class ReportingProvider extends ChangeNotifier {
   List<ReportStatusHistoryItem> _reportHistory = [];
   List<ReportDraft> _drafts = [];
   List<NotificationItem> _notifications = [];
+  List<AnnouncementItem> _announcements = [];
+  List<MaintenanceEventItem> _maintenanceEvents = [];
 
   final Map<String, bool> _workOrderLockCache = {};
   bool _isCheckingWorkOrder = false;
@@ -51,6 +53,14 @@ class ReportingProvider extends ChangeNotifier {
   List<ReportStatusHistoryItem> get reportHistory => _reportHistory;
   List<ReportDraft> get drafts => _drafts;
   List<NotificationItem> get notifications => _notifications;
+  List<AnnouncementItem> get announcements => _announcements;
+  List<MaintenanceEventItem> get maintenanceEvents => _maintenanceEvents;
+
+  List<MaintenanceEventItem> get activeEvents => _maintenanceEvents
+      .where((e) =>
+  e.status.toLowerCase() == 'ongoing' ||
+      e.status.toLowerCase() == 'scheduled')
+      .toList();
 
   bool get isLoading => _isLoading;
   bool get isSubmitting => _isSubmitting;
@@ -87,6 +97,9 @@ class ReportingProvider extends ChangeNotifier {
       _reports = await _repository.syncAndGetReports(reporterId);
       _drafts = await _repository.getDrafts(reporterId);
       _notifications = await _repository.syncAndGetNotifications(reporterId);
+      _announcements = await _repository.syncAndGetAnnouncements(reporterId);
+      _maintenanceEvents =
+      await _repository.syncAndGetMaintenanceEvents(reporterId);
     } catch (e) {
       _errorMessage = 'Failed to load reporting data: $e';
     } finally {
@@ -109,12 +122,41 @@ class ReportingProvider extends ChangeNotifier {
       _reports = await _repository.syncAndGetReports(reporterId);
       _drafts = await _repository.getDrafts(reporterId);
       _notifications = await _repository.syncAndGetNotifications(reporterId);
+      _announcements = await _repository.syncAndGetAnnouncements(reporterId);
+      _maintenanceEvents =
+      await _repository.syncAndGetMaintenanceEvents(reporterId);
     } catch (e) {
       _errorMessage = 'Sync failed: $e';
     } finally {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  // Refresh campus announcements and scheduled maintenance events only.
+  Future<void> loadCampusUpdates(String userId) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      _announcements = await _repository.syncAndGetAnnouncements(userId);
+      _maintenanceEvents =
+      await _repository.syncAndGetMaintenanceEvents(userId);
+    } catch (e) {
+      _errorMessage = 'Failed to load campus updates: $e';
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  MaintenanceEventItem? findEventById(String? eventId) {
+    if (eventId == null || eventId.isEmpty) return null;
+    for (final event in _maintenanceEvents) {
+      if (event.eventId == eventId) return event;
+    }
+    return null;
   }
 
   // --- Hierarchical Location Helpers (Building -> Floor -> Room) ---
