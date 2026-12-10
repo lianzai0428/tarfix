@@ -3,8 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tarfix/features/reporting/providers/reporting_provider.dart';
 import 'package:tarfix/features/reporting/screens/report_detail_screen.dart';
+import 'package:tarfix/features/reporting/widgets/reporting_ui.dart';
 
-// Displays personal status update notifications with offline SQLite fallback.
+// Polished personal notification inbox with offline SQLite fallback.
 class NotificationsScreen extends StatefulWidget {
   final String userId;
 
@@ -26,120 +27,208 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     });
   }
 
-  Widget _withMaterialLocalizations(Widget child) {
-    return Localizations(
-      locale: const Locale('en', 'US'),
-      delegates: const [
-        DefaultMaterialLocalizations.delegate,
-        DefaultWidgetsLocalizations.delegate,
-      ],
-      child: child,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ReportingProvider>();
     final dateFormat = DateFormat('dd MMM yyyy, HH:mm');
 
-    return _withMaterialLocalizations(
+    return ReportingUi.withLocalizations(
       Scaffold(
+        backgroundColor: ReportingColors.background,
         appBar: AppBar(
-          title: const Text('Notifications'),
+          backgroundColor: ReportingColors.surface,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          title: const Text(
+            'Notifications',
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: ReportingColors.textPrimary,
+            ),
+          ),
           actions: [
             IconButton(
               tooltip: 'Refresh Notifications',
-              icon: const Icon(Icons.refresh),
+              icon: const Icon(
+                Icons.refresh_rounded,
+                color: ReportingColors.textPrimary,
+              ),
               onPressed: provider.isLoading
                   ? null
                   : () => provider.loadNotifications(widget.userId),
             ),
+            const SizedBox(width: 4),
           ],
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1),
+            child: Container(height: 1, color: ReportingColors.border),
+          ),
         ),
         body: RefreshIndicator(
+          color: ReportingColors.primary,
           onRefresh: () => provider.loadNotifications(widget.userId),
           child: provider.notifications.isEmpty
               ? ListView(
-            children: const [
-              SizedBox(height: 120),
-              Center(
-                child: Text(
-                  'No notifications yet.\nUpdates on your maintenance reports will appear here.',
-                  textAlign: TextAlign.center,
-                ),
+            children: [
+              const SizedBox(height: 70),
+              ReportingUi.emptyState(
+                icon: Icons.notifications_none_rounded,
+                title: 'All caught up',
+                subtitle:
+                'Personal updates when admins or technicians update your maintenance reports will appear here.',
               ),
             ],
           )
               : ListView.builder(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(16),
             itemCount: provider.notifications.length,
             itemBuilder: (context, index) {
               final item = provider.notifications[index];
               final formattedDate =
               dateFormat.format(item.createdAt.toLocal());
+              final hasLinkedReport = item.reportId != null &&
+                  provider.reports
+                      .any((r) => r.reportId == item.reportId);
 
-              return Card(
-                color: item.isRead ? null : Colors.deepPurple.shade50,
-                margin: const EdgeInsets.symmetric(vertical: 6),
-                child: ListTile(
-                  leading: Icon(
-                    item.isRead
-                        ? Icons.notifications_none
-                        : Icons.notifications_active,
-                    color: item.isRead
-                        ? Colors.grey.shade600
-                        : Colors.deepPurple,
-                  ),
-                  title: Text(
-                    item.title,
-                    style: TextStyle(
-                      fontWeight: item.isRead
-                          ? FontWeight.normal
-                          : FontWeight.bold,
+              return Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                decoration: ReportingUi.cardDecoration(
+                  color: item.isRead
+                      ? ReportingColors.surface
+                      : ReportingColors.primarySoft,
+                  borderColor: item.isRead
+                      ? ReportingColors.border
+                      : ReportingColors.primary.withValues(alpha: 0.28),
+                  radius: 16,
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () async {
+                        if (!item.isRead) {
+                          await provider.markNotificationAsRead(
+                            widget.userId,
+                            item.notificationId,
+                          );
+                        }
+
+                        if (!context.mounted || !hasLinkedReport) return;
+
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => ReportDetailScreen(
+                              reportId: item.reportId!,
+                              userId: widget.userId,
+                            ),
+                          ),
+                        );
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: item.isRead
+                                    ? ReportingColors.background
+                                    : ReportingColors.primary
+                                    .withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Icon(
+                                item.isRead
+                                    ? Icons.notifications_none_rounded
+                                    : Icons.notifications_active_rounded,
+                                size: 20,
+                                color: item.isRead
+                                    ? ReportingColors.textSecondary
+                                    : ReportingColors.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment:
+                                CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          item.title,
+                                          style: TextStyle(
+                                            fontSize: 14.5,
+                                            fontWeight: item.isRead
+                                                ? FontWeight.w600
+                                                : FontWeight.w700,
+                                            color: ReportingColors
+                                                .textPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                      if (!item.isRead)
+                                        Container(
+                                          width: 8,
+                                          height: 8,
+                                          margin: const EdgeInsets.only(
+                                            left: 8,
+                                          ),
+                                          decoration: const BoxDecoration(
+                                            color:
+                                            ReportingColors.primary,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    item.message,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      height: 1.4,
+                                      color:
+                                      ReportingColors.textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    children: [
+                                      Text(
+                                        formattedDate,
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          color: ReportingColors
+                                              .textSecondary,
+                                        ),
+                                      ),
+                                      if (hasLinkedReport) ...[
+                                        const Spacer(),
+                                        const Text(
+                                          'View Report >',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color:
+                                            ReportingColors.primary,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 4),
-                      Text(item.message),
-                      const SizedBox(height: 4),
-                      Text(
-                        formattedDate,
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
-                    ],
-                  ),
-                  trailing: item.isRead
-                      ? null
-                      : const Icon(
-                    Icons.circle,
-                    size: 10,
-                    color: Colors.deepPurple,
-                  ),
-                  onTap: () async {
-                    if (!item.isRead) {
-                      await provider.markNotificationAsRead(
-                        widget.userId,
-                        item.notificationId,
-                      );
-                    }
-
-                    if (!context.mounted || item.reportId == null) return;
-
-                    final hasReport = provider.reports
-                        .any((r) => r.reportId == item.reportId);
-                    if (hasReport) {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => ReportDetailScreen(
-                            reportId: item.reportId!,
-                            userId: widget.userId,
-                          ),
-                        ),
-                      );
-                    }
-                  },
                 ),
               );
             },

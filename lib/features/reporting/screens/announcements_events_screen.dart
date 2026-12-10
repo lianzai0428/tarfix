@@ -3,8 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tarfix/features/reporting/models/reporting_models.dart';
 import 'package:tarfix/features/reporting/providers/reporting_provider.dart';
+import 'package:tarfix/features/reporting/widgets/reporting_ui.dart';
 
-// Read-only screen displaying campus announcements and scheduled maintenance events.
+// Polished read-only screen displaying campus announcements and scheduled maintenance events.
 class AnnouncementsEventsScreen extends StatefulWidget {
   final String userId;
   final int initialTabIndex;
@@ -31,34 +32,16 @@ class _AnnouncementsEventsScreenState extends State<AnnouncementsEventsScreen> {
     });
   }
 
-  Widget _withMaterialLocalizations(Widget child) {
-    return Localizations(
-      locale: const Locale('en', 'US'),
-      delegates: const [
-        DefaultMaterialLocalizations.delegate,
-        DefaultWidgetsLocalizations.delegate,
-      ],
-      child: child,
-    );
-  }
-
-  String _formatLabel(String raw) {
-    return raw
-        .split('_')
-        .map((w) => w.isEmpty ? '' : '${w[0].toUpperCase()}${w.substring(1)}')
-        .join(' ');
-  }
-
   Color _eventStatusColor(String status) {
     switch (status.toLowerCase()) {
       case 'ongoing':
-        return Colors.orange.shade800;
+        return const Color(0xFFD97706);
       case 'scheduled':
-        return Colors.blue.shade700;
+        return const Color(0xFF2563EB);
       case 'ended':
-        return Colors.grey.shade700;
+        return const Color(0xFF4B5563);
       default:
-        return Colors.blueGrey;
+        return const Color(0xFF64748B);
     }
   }
 
@@ -66,30 +49,50 @@ class _AnnouncementsEventsScreenState extends State<AnnouncementsEventsScreen> {
   Widget build(BuildContext context) {
     final provider = context.watch<ReportingProvider>();
 
-    return _withMaterialLocalizations(
+    return ReportingUi.withLocalizations(
       DefaultTabController(
         length: 2,
         initialIndex: widget.initialTabIndex,
         child: Scaffold(
+          backgroundColor: ReportingColors.background,
           appBar: AppBar(
-            title: const Text('Campus Updates'),
+            backgroundColor: ReportingColors.surface,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            title: const Text(
+              'Campus Updates',
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: ReportingColors.textPrimary,
+              ),
+            ),
             actions: [
               IconButton(
                 tooltip: 'Refresh Updates',
-                icon: const Icon(Icons.refresh),
+                icon: const Icon(
+                  Icons.refresh_rounded,
+                  color: ReportingColors.textPrimary,
+                ),
                 onPressed: provider.isLoading
                     ? null
                     : () => provider.loadCampusUpdates(widget.userId),
               ),
+              const SizedBox(width: 4),
             ],
             bottom: TabBar(
+              labelColor: ReportingColors.primary,
+              unselectedLabelColor: ReportingColors.textSecondary,
+              indicatorColor: ReportingColors.primary,
+              indicatorWeight: 2.5,
+              labelStyle:
+              const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
               tabs: [
                 Tab(
-                  icon: const Icon(Icons.campaign_outlined),
+                  icon: const Icon(Icons.campaign_outlined, size: 20),
                   text: 'Announcements (${provider.announcements.length})',
                 ),
                 Tab(
-                  icon: const Icon(Icons.event_note_outlined),
+                  icon: const Icon(Icons.event_note_outlined, size: 20),
                   text: 'Events (${provider.maintenanceEvents.length})',
                 ),
               ],
@@ -113,30 +116,32 @@ class _AnnouncementsEventsScreenState extends State<AnnouncementsEventsScreen> {
     final dateFormat = DateFormat('dd MMM yyyy, HH:mm');
 
     return RefreshIndicator(
+      color: ReportingColors.primary,
       onRefresh: () => provider.loadCampusUpdates(widget.userId),
       child: provider.announcements.isEmpty
           ? ListView(
-        children: const [
-          SizedBox(height: 120),
-          Center(
-            child: Text(
-              'No campus maintenance announcements yet.\nPull down to refresh when online.',
-              textAlign: TextAlign.center,
-            ),
+        children: [
+          const SizedBox(height: 70),
+          ReportingUi.emptyState(
+            icon: Icons.campaign_outlined,
+            title: 'No announcements yet',
+            subtitle:
+            'Campus-wide maintenance notices published by Facility Admins will appear here.',
           ),
         ],
       )
           : ListView.builder(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(16),
         itemCount: provider.announcements.length,
         itemBuilder: (context, index) {
           final item = provider.announcements[index];
           final linkedEvent = provider.findEventById(item.eventId);
 
-          return Card(
-            margin: const EdgeInsets.symmetric(vertical: 6),
+          return Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            decoration: ReportingUi.cardDecoration(radius: 16),
             child: Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -148,73 +153,94 @@ class _AnnouncementsEventsScreenState extends State<AnnouncementsEventsScreen> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.deepPurple.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(12),
+                          color: ReportingColors.primarySoft,
+                          borderRadius: BorderRadius.circular(14),
                         ),
                         child: Text(
-                          _formatLabel(item.category),
+                          ReportingUi.formatLabel(item.category),
                           style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.deepPurple,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: ReportingColors.primary,
                           ),
                         ),
                       ),
                       const Spacer(),
                       Text(
                         dateFormat.format(item.publishedAt.toLocal()),
-                        style: Theme.of(context)
-                            .textTheme
-                            .labelSmall
-                            ?.copyWith(color: Colors.grey.shade600),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: ReportingColors.textSecondary,
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   Text(
                     item.title,
-                    style:
-                    Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: ReportingColors.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Text(item.message),
+                  Text(
+                    item.message,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      height: 1.5,
+                      color: ReportingColors.textSecondary,
+                    ),
+                  ),
                   if (linkedEvent != null) ...[
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.all(10),
+                      padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: Colors.blueGrey.shade50,
-                        borderRadius: BorderRadius.circular(8),
+                        color: ReportingColors.background,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: ReportingColors.border),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
                             children: [
-                              const Icon(Icons.event, size: 16),
+                              const Icon(
+                                Icons.event_rounded,
+                                size: 16,
+                                color: ReportingColors.primary,
+                              ),
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
                                   'Linked Event: ${linkedEvent.title}',
                                   style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
+                                    fontWeight: FontWeight.w700,
                                     fontSize: 13,
+                                    color: ReportingColors.textPrimary,
                                   ),
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 6),
                           Text(
                             'Location: ${provider.resolveLocationPath(linkedEvent.locationId)}',
-                            style: Theme.of(context).textTheme.bodySmall,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: ReportingColors.textSecondary,
+                            ),
                           ),
+                          const SizedBox(height: 2),
                           Text(
-                            'Schedule: ${dateFormat.format(linkedEvent.startAt.toLocal())} - ${dateFormat.format(linkedEvent.endAt.toLocal())}',
-                            style: Theme.of(context).textTheme.bodySmall,
+                            'Schedule: ${dateFormat.format(linkedEvent.startAt.toLocal())} -> ${dateFormat.format(linkedEvent.endAt.toLocal())}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: ReportingColors.textSecondary,
+                            ),
                           ),
                         ],
                       ),
@@ -240,7 +266,7 @@ class _AnnouncementsEventsScreenState extends State<AnnouncementsEventsScreen> {
       children: [
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
           child: Row(
             children: [
               _buildEventFilterChip('all', 'All'),
@@ -255,21 +281,22 @@ class _AnnouncementsEventsScreenState extends State<AnnouncementsEventsScreen> {
         ),
         Expanded(
           child: RefreshIndicator(
+            color: ReportingColors.primary,
             onRefresh: () => provider.loadCampusUpdates(widget.userId),
             child: filteredEvents.isEmpty
                 ? ListView(
-              children: const [
-                SizedBox(height: 120),
-                Center(
-                  child: Text(
-                    'No scheduled maintenance events found.',
-                    textAlign: TextAlign.center,
-                  ),
+              children: [
+                const SizedBox(height: 70),
+                ReportingUi.emptyState(
+                  icon: Icons.event_available_rounded,
+                  title: 'No maintenance events found',
+                  subtitle:
+                  'Scheduled campus renovations and planned maintenance windows will appear here.',
                 ),
               ],
             )
                 : ListView.builder(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(16),
               itemCount: filteredEvents.length,
               itemBuilder: (context, index) {
                 final event = filteredEvents[index];
@@ -288,9 +315,22 @@ class _AnnouncementsEventsScreenState extends State<AnnouncementsEventsScreen> {
   }
 
   Widget _buildEventFilterChip(String value, String label) {
-    return FilterChip(
+    final isSelected = _eventStatusFilter == value;
+    return ChoiceChip(
       label: Text(label),
-      selected: _eventStatusFilter == value,
+      selected: isSelected,
+      showCheckmark: false,
+      selectedColor: ReportingColors.primary,
+      backgroundColor: ReportingColors.surface,
+      side: BorderSide(
+        color: isSelected ? ReportingColors.primary : ReportingColors.border,
+      ),
+      labelStyle: TextStyle(
+        fontSize: 12.5,
+        fontWeight: FontWeight.w600,
+        color: isSelected ? Colors.white : ReportingColors.textSecondary,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       onSelected: (_) {
         setState(() {
           _eventStatusFilter = value;
@@ -308,75 +348,132 @@ class _AnnouncementsEventsScreenState extends State<AnnouncementsEventsScreen> {
     final statusColor = _eventStatusColor(event.status);
     final locationDisplay = provider.resolveLocationPath(event.locationId);
 
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Text(
-                  _formatLabel(event.eventCategory),
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.grey.shade700,
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: ReportingUi.cardDecoration(radius: 16),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(width: 4, color: statusColor),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: ReportingColors.background,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              ReportingUi.formatLabel(event.eventCategory),
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: ReportingColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                          const Spacer(),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: statusColor.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: BoxDecoration(
+                                    color: statusColor,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  ReportingUi.formatLabel(event.status),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: statusColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        event.title,
+                        style: const TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                          color: ReportingColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.location_on_outlined,
+                            size: 15,
+                            color: ReportingColors.textSecondary,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              locationDisplay,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: ReportingColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.schedule_rounded,
+                            size: 15,
+                            color: ReportingColors.textSecondary,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              '${dateFormat.format(event.startAt.toLocal())}  ->  ${dateFormat.format(event.endAt.toLocal())}',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: ReportingColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-                const Spacer(),
-                Container(
-                  padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    _formatLabel(event.status),
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: statusColor,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              event.title,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
               ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                const Icon(Icons.location_on_outlined, size: 16),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    locationDisplay,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                const Icon(Icons.schedule, size: 16),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    '${dateFormat.format(event.startAt.toLocal())}  ->  ${dateFormat.format(event.endAt.toLocal())}',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ),
-              ],
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
