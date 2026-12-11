@@ -1,6 +1,8 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
+import '../../features/operations/repositories/operations_local_schema.dart';
+
 // access the database using final db = await LocalDatabase().database;
 // instead of final db = await LocalDatabase.instance.database;
 // both also can just some code diff for singleton pattern but the same thing
@@ -38,9 +40,10 @@ class LocalDatabase {
     );
   }
 
-  Future<void> _onCreate(Database db, int version) async {
-    // Local tables will be added in Phase 2.
-    // in Phase 2, we must coordinate schema versions and implement onUpgrade as well as onCreate.
-    // Otherwise, existing installations will not receive the new tables.
+  Future<void> _onCreate(
+      Database db,
+      int version,
+  ) async {
+    await createOperationsTables(db);
   }
 }

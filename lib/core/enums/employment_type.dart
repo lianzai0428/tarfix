@@ -1,0 +1,4 @@
+enum EmploymentType {
+  internal,
+  external,
+}

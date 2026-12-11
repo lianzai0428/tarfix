@@ -1,0 +1,330 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../providers/report_lifecycle_provider.dart';
+
+import '../providers/work_order_provider.dart';
+import 'work_order_creation_screen.dart';
+import 'work_order_details_screen.dart';
+
+class ReportDetailsScreen extends StatelessWidget {
+  const ReportDetailsScreen({
+    super.key,
+    required this.reportId,
+  });
+
+  final String reportId;
+
+  Future<void> _confirmAction(
+      BuildContext context, {
+        required String title,
+        required Future<bool> Function(String) action,
+        bool requiresReason = true,
+  }) async {
+    String reason = '';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(title),
+
+          content: requiresReason
+              ? TextField(
+            decoration: const InputDecoration(
+              labelText: 'Reason',
+              border: OutlineInputBorder(),
+            ),
+            maxLines: 3,
+            onChanged: (value) => reason = value,
+          )
+              : const Text('Are you sure you want to proceed?'),
+
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text('Back'),
+            ),
+
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              child: const Text('Confirm'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
+    if (requiresReason && reason.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Reason is required')),
+      );
+      return;
+    }
+
+    final provider = context.read<ReportLifecycleProvider>();
+
+    final success = await action(reason.trim());
+
+    if (!context.mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          success
+              ? provider.error ?? 'Operation successful'
+              : provider.error ?? 'Operation failed',
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<ReportLifecycleProvider>();
+
+    final report = provider.findReport(reportId);
+
+    if (report == null) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Report Details'),
+        ),
+        body: const Center(
+          child: Text('Report not found'),
+        ),
+      );
+    }
+
+    final workOrders = context.watch<WorkOrderProvider>();
+
+    final relatedOrders = workOrders.orders
+        .where((order) => order.reportId == reportId)
+        .toList();
+
+    final hasActiveOrder = relatedOrders.any((order) => order.isActive);
+
+    final hasCancelledOrder = relatedOrders.any(
+          (order) => order.status.value == 'cancelled',
+    );
+
+    final status = report['current_status'];
+
+    final canCreate = !hasActiveOrder &&
+        (status == 'pending' ||
+            status == 'reopened' ||
+            (status == 'in_progress' && hasCancelledOrder));
+
+    final canReject = status == 'pending' && relatedOrders.isEmpty;
+
+    final canCancel = !hasActiveOrder &&
+        (status == 'pending' ||
+            status == 'in_progress' ||
+            status == 'reopened');
+
+    final canReopen = status == 'resolved' && !hasActiveOrder;
+
+    final canClose = status == 'resolved' && !hasActiveOrder;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(report['report_code']),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(
+            report['title'],
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+
+          const SizedBox(height: 12),
+
+          Text(report['description']),
+
+          const Divider(),
+
+          ListTile(
+            title: const Text('Status'),
+            subtitle: Text(report['current_status']),
+          ),
+
+          ListTile(
+            title: const Text('Priority'),
+            subtitle: Text(report['priority']),
+          ),
+
+          ListTile(
+            title: const Text('Reporter'),
+            subtitle: Text(provider.reporterName(report)),
+          ),
+
+          ListTile(
+            title: const Text('Campus'),
+            subtitle: Text(provider.campusName(report)),
+          ),
+
+          ListTile(
+            title: const Text('Location'),
+            subtitle: Text(provider.locationName(report)),
+          ),
+
+          ListTile(
+            title: const Text('Asset'),
+            subtitle: Text(
+              provider.assetName(report).isEmpty
+                  ? 'No associated asset'
+                  : provider.assetName(report),
+            ),
+          ),
+
+          ListTile(
+            title: const Text('Issue category'),
+            subtitle: Text(provider.issueCategory(report)),
+          ),
+
+          ListTile(
+            title: const Text('Reported at'),
+            subtitle: Text(
+              DateTime.parse(report['reported_at'])
+                  .toLocal()
+                  .toString(),
+            ),
+          ),
+          const Divider(),
+
+          const Text(
+            'Associated WorkOrders',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+
+          if (workOrders.isLoading)
+            const Center(
+              child: CircularProgressIndicator(),
+            )
+
+          else if (workOrders.error != null)
+            ListTile(
+              title: const Text('Unable to load WorkOrders'),
+              trailing: IconButton(
+                icon: const Icon(Icons.refresh),
+                onPressed: workOrders.loadWorkOrders,
+              ),
+            )
+
+          else ...[    //spread operator unpack each widget
+              if (relatedOrders.isEmpty)
+                const Text('No WorkOrders created yet'),
+
+              for (final order in relatedOrders)
+                Card(
+                  child: ListTile(
+                    title: Text(order.workOrderCode),
+                    subtitle: Text(order.status.value),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => WorkOrderDetailsScreen(
+                            workOrderId: order.workOrderId,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+
+              const SizedBox(height: 16),
+
+              if (!provider.isSaving &&
+                  !workOrders.isSaving &&
+                  !provider.isLoading) ...[
+
+                if (canCreate)
+                  FilledButton(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => WorkOrderCreationScreen(
+                            reportId: reportId,
+                          ),
+                        ),
+                      );
+                    },
+                    child: const Text('Create WorkOrder'),
+                  ),
+
+                if (canReject)
+                  OutlinedButton(
+                    onPressed: () => _confirmAction(
+                      context,
+                      title: 'Reject this report?',
+                      action: (reason) => provider.rejectReport(
+                        reportId: reportId,
+                        reason: reason,
+                      ),
+                    ),
+                    child: const Text('Reject report'),
+                  ),
+
+                if (canCancel)
+                  OutlinedButton(
+                    onPressed: () => _confirmAction(
+                      context,
+                      title: 'Cancel this report?',
+                      action: (reason) => provider.cancelReport(
+                        reportId: reportId,
+                        reason: reason,
+                      ),
+                    ),
+                    child: const Text('Cancel report'),
+                  ),
+
+                if (canReopen)
+                  OutlinedButton(
+                    onPressed: () => _confirmAction(
+                      context,
+                      title: 'Reopen this report?',
+                      action: (reason) => provider.reopenReport(
+                        reportId: reportId,
+                        reason: reason,
+                      ),
+                    ),
+                    child: const Text('Reopen report'),
+                  ),
+
+                if (canClose)
+                  FilledButton(
+                    onPressed: () => _confirmAction(
+                      context,
+                      title: 'Close this report?',
+                      requiresReason: false,
+                      action: (_) => provider.closeReport(
+                        reportId: reportId,
+                      ),
+                    ),
+                    child: const Text('Close report'),
+                  ),
+              ],
+
+              if (provider.isSaving)
+                const Center(
+                  child: CircularProgressIndicator(),
+                ),
+            ],
+        ],
+      ),
+    );
+  }
+}

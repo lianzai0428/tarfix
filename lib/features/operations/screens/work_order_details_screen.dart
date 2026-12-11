@@ -1,0 +1,324 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../../core/enums/work_order_status.dart';
+import '../providers/work_order_provider.dart';
+import '../providers/technician_provider.dart';
+
+import 'technician_assignment_screen.dart';
+
+import '../providers/maintenance_record_provider.dart';
+import 'maintenance_record_form_screen.dart';
+
+import 'maintenance_verification_screen.dart';
+
+class WorkOrderDetailsScreen extends StatelessWidget {
+  const WorkOrderDetailsScreen({
+    super.key,
+    required this.workOrderId,
+  });
+
+  final String workOrderId;
+
+  Future<void> _confirmAction(
+      BuildContext context, {
+        required bool cancel,
+  }) async {
+    String reason = '';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(
+            cancel
+                ? 'Cancel WorkOrder?'
+                : 'Start maintenance?',
+          ),
+          content: cancel
+              ? TextField(
+            decoration: const InputDecoration(
+              labelText: 'Cancellation reason',
+            ),
+            maxLines: 3,
+            onChanged: (value) => reason = value,
+          )
+              : const Text(
+            'The WorkOrder will be marked as in progress.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text('Back'),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              child: const Text('Confirm'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
+    if (cancel && reason.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Cancellation reason is required'),
+        ),
+      );
+      return;
+    }
+
+    final provider = context.read<WorkOrderProvider>();
+
+    final success = cancel
+        ? await provider.cancelWorkOrder(
+      workOrderId: workOrderId,
+      reason: reason,
+    )
+        : await provider.startWorkOrder(workOrderId);
+
+    if (!context.mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          provider.error ??
+              (success ? 'Operation successful' : 'Operation failed'),
+        ),
+      ),
+    );
+  }
+
+  Widget _detail(String label, String value) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(label),
+      subtitle: Text(value),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<WorkOrderProvider>();
+    final order = provider.findWorkOrder(workOrderId);
+
+    if (order == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('WorkOrder')),
+        body: Center(
+          child: Text(
+            provider.isLoading
+                ? 'Loading...'
+                : provider.error ?? 'WorkOrder unavailable',
+          ),
+        ),
+      );
+    }
+
+    String technicianName = 'Unassigned';
+
+    if (order.technicianId != null) {
+      if (provider.isTechnician) {
+        technicianName = 'You';
+      } else {
+        final technicians =
+        context.watch<TechnicianProvider>();
+
+        final technician = technicians.findTechnician(
+          order.technicianId!,
+        );
+
+        technicianName = technician == null
+            ? 'Name unavailable'
+            : technicians.technicianName(technician);
+      }
+    }
+
+    final canOperate = !provider.isSaving &&
+        !provider.isLoading &&
+        !provider.isUsingCache;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(order.workOrderCode),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: provider.isSaving
+                ? null
+                : provider.loadWorkOrders,
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (provider.isUsingCache)
+            const Text('Offline — displaying cached information'),
+
+          Text(
+            provider.sourceTitle(order),
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+
+          const SizedBox(height: 12),
+
+          const Text(
+            'Maintenance instructions',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+
+          Text(order.instructions),
+
+          const Divider(),
+
+          _detail('Status', order.status.value),
+          _detail('Priority', order.priority.name),
+
+          _detail(
+            'Source',
+            order.reportId != null
+                ? 'Maintenance report'
+                : 'Maintenance event',
+          ),
+
+          _detail(
+            'Campus',
+            provider.sourceCampusName(order) ?? 'Unavailable',
+          ),
+
+          _detail(
+            'Location',
+            provider.sourceLocationName(order) ?? 'Unavailable',
+          ),
+
+          _detail('Technician', technicianName),
+
+          _detail(
+            'Deadline',
+            order.dueAt?.toLocal().toString() ?? 'Not specified',
+          ),
+
+          _detail(
+            'Created at',
+            order.createdAt.toLocal().toString(),
+          ),
+
+          if (order.isOverdue)
+            const Text(
+              'This WorkOrder is overdue',
+              style: TextStyle(color: Colors.red),
+            ),
+
+          const Divider(),
+
+          if (!provider.isTechnician &&
+              (order.status == WorkOrderStatus.pending ||
+                  order.status == WorkOrderStatus.assigned ||
+                  order.status == WorkOrderStatus.inProgress))
+            FilledButton(
+              onPressed: canOperate
+                  ? () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => TechnicianAssignmentScreen(
+                      workOrderId: workOrderId,
+                      isReassignment:
+                      order.status != WorkOrderStatus.pending,
+                    ),
+                  ),
+                );
+              }
+                  : null,
+              child: Text(
+                order.status == WorkOrderStatus.pending
+                    ? 'Assign Technician'
+                    : 'Reassign Technician',
+              ),
+            ),
+
+          if (!provider.isTechnician && order.isActive)
+            OutlinedButton(
+              onPressed: canOperate
+                  ? () => _confirmAction(context, cancel: true)
+                  : null,
+              child: const Text('Cancel WorkOrder'),
+            ),
+
+          if (provider.isTechnician &&
+              order.status == WorkOrderStatus.assigned)
+            FilledButton(
+              onPressed: canOperate
+                  ? () => _confirmAction(context, cancel: false)
+                  : null,
+              child: const Text('Start maintenance'),
+            ),
+
+          if (provider.isTechnician &&
+              order.status == WorkOrderStatus.inProgress)
+            FilledButton.icon(
+              onPressed: provider.isSaving || provider.isLoading
+                  ? null
+                  : () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ChangeNotifierProvider(
+                      create: (_) => MaintenanceRecordProvider(
+                        workOrderId: order.workOrderId,
+                      ),
+                      child: const MaintenanceRecordFormScreen(),
+                    ),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.assignment),
+              label: const Text('Maintenance Record'),
+            ),
+
+          if (!provider.isTechnician && order.startedAt != null)
+            OutlinedButton.icon(
+              onPressed: canOperate
+                  ? () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ChangeNotifierProvider(
+                      create: (_) => MaintenanceRecordProvider(
+                        workOrderId: order.workOrderId,
+                      )..loadRecords(),
+                      child: const MaintenanceVerificationScreen(),
+                    ),
+                  ),
+                );
+              }
+                  : null,
+              icon: const Icon(Icons.fact_check),
+              label: Text(
+                order.status == WorkOrderStatus.awaitingVerification
+                    ? 'Verify maintenance'
+                    : 'View maintenance records',
+              ),
+            ),
+
+          if (provider.isSaving)
+            const Center(
+              child: CircularProgressIndicator(),
+            ),
+
+          if (provider.error != null)
+            Text(provider.error!),
+        ],
+      ),
+    );
+  }
+
+}
