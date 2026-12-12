@@ -9,8 +9,12 @@ import '../../../core/enums/maintenance_outcome.dart';
 import '../models/work_order.dart';
 import '../repositories/work_order_repository.dart';
 
+import '../models/work_order_history.dart';
+import '../repositories/work_order_history_repository.dart';
+
 class WorkOrderProvider extends ChangeNotifier {
   final _repository = WorkOrderRepository();
+  final _historyRepository = WorkOrderHistoryRepository();
 
   final bool isTechnician;
 
@@ -304,6 +308,12 @@ class WorkOrderProvider extends ChangeNotifier {
       _isLoading = false;
       _notify();
     }
+  }
+
+  Future<List<WorkOrderHistory>> fetchHistory(
+      String workOrderId,
+  ) {
+    return _historyRepository.fetchHistory(workOrderId);
   }
 
   // COMMON DATABASE ACTION HANDLER

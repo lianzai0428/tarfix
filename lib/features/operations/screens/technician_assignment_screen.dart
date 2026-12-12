@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models/technician_candidate.dart';
@@ -12,7 +12,6 @@ class TechnicianAssignmentScreen extends StatefulWidget {
     required this.workOrderId,
     this.isReassignment = false,
   });
-
   final String workOrderId;
   final bool isReassignment;
 
@@ -21,13 +20,10 @@ class TechnicianAssignmentScreen extends StatefulWidget {
       _TechnicianAssignmentScreenState();
 }
 
-class _TechnicianAssignmentScreenState
-    extends State<TechnicianAssignmentScreen> {
+class _TechnicianAssignmentScreenState extends State<TechnicianAssignmentScreen> {
 
   final _repository = AssignmentAssistanceRepository();
-
   late Future<List<TechnicianCandidate>> _candidates;
-
   String? _selectedId;
   String _mode = 'auto';
   final Set<String> _specializations = {};
@@ -45,9 +41,7 @@ class _TechnicianAssignmentScreenState
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.isReassignment
-            ? 'Reassign Technician'
-            : 'Assign Technician'),
+        title: Text(widget.isReassignment ? 'Reassign Technician' : 'Assign Technician'),
       ),
       body: Padding(
         padding: const EdgeInsets.all(12),
@@ -74,19 +68,17 @@ class _TechnicianAssignmentScreenState
                 setState(() {
                   _mode = value!;
                   _selectedId = null;
-
                   _candidates = _repository.fetchCandidates(
                     widget.workOrderId,
                     preferredSpecializations: _mode == 'auto'
                         ? null
                         : _mode == 'ignore'
-                        ? <String>{}
-                        : Set<String>.of(_specializations),
+                          ? <String>{}
+                          : Set<String>.of(_specializations),
                   );
                 });
               },
             ),
-
             if (_mode == 'manual')
               Wrap(
                 spacing: 8,
@@ -102,7 +94,6 @@ class _TechnicianAssignmentScreenState
                           } else {
                             _specializations.remove(spec);
                           }
-
                           _selectedId = null;
                           _candidates = _repository.fetchCandidates(
                             widget.workOrderId,
@@ -114,7 +105,6 @@ class _TechnicianAssignmentScreenState
                     ),
                 ],
               ),
-
             Expanded(
               child: FutureBuilder<List<TechnicianCandidate>>(
                 future: _candidates,
@@ -124,15 +114,12 @@ class _TechnicianAssignmentScreenState
                       child: CircularProgressIndicator(),
                     );
                   }
-
                   if (snapshot.hasError) {
                     return Center(
                       child: Text(snapshot.error.toString()),
                     );
                   }
-
                   final candidates = snapshot.data ?? [];
-
                   return Column(
                     children: [
                       Expanded(
@@ -164,14 +151,12 @@ class _TechnicianAssignmentScreenState
                           ],
                         ),
                       ),
-
                       FilledButton(
                         onPressed: _selectedId == null ||
                             orders.isSaving || orders.isLoading
                             ? null
                             : () async {
                           String reason = '';
-
                           final confirmed = await showDialog<bool>(
                             context: context,
                             builder: (dialogContext) => AlertDialog(
@@ -200,9 +185,7 @@ class _TechnicianAssignmentScreenState
                               ],
                             ),
                           );
-
                           if (confirmed != true || !mounted) return;
-
                           final success = widget.isReassignment
                               ? await orders.reassignTechnician(
                             workOrderId: widget.workOrderId,
@@ -213,21 +196,16 @@ class _TechnicianAssignmentScreenState
                             workOrderId: widget.workOrderId,
                             technicianId: _selectedId!,
                           );
-
                           if (!mounted) return;
-
                           ScaffoldMessenger.of(this.context)
                               .showSnackBar(
                             SnackBar(
                               content: Text(
                                 orders.error ??
-                                    (success
-                                        ? 'Assignment successful'
-                                        : 'Assignment failed'),
+                                    (success ? 'Assignment successful' : 'Assignment failed'),
                               ),
                             ),
                           );
-
                           if (success) Navigator.pop(this.context);
                         },
                         child: const Text('Confirm assignment'),

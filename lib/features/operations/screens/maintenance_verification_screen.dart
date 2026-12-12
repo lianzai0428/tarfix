@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/database/supabase_config.dart';
@@ -30,10 +30,15 @@ class MaintenanceVerificationScreen extends StatelessWidget {
         children: [
           if (provider.error != null)
             Text(provider.error!),
-
           if (provider.records.isEmpty)
             const Text('No maintenance records'),
-
+          if (provider.records.isNotEmpty)
+            Text(
+              'Total maintenance attempts: ${provider.attemptCount}',
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           for (final record in provider.records)
             Card(
               child: Padding(
@@ -41,26 +46,25 @@ class MaintenanceVerificationScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (record == latest)
-                      const Text('Latest attempt'),
-
+                    Text(
+                      'Attempt ${provider.attemptCount - provider.records.indexOf(record)}'
+                          '${record == latest ? ' (Latest)' : ''}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
                     Text(record.recordedAt.toLocal().toString()),
-
                     const Divider(),
-
                     const Text('Findings'),
                     Text(record.findings),
-
                     const Text('Fault cause'),
                     Text(record.faultCause ?? 'Not specified'),
-
                     const Text('Action taken'),
                     Text(record.actionTaken),
-
                     const Text('Outcome'),
                     Text(record.outcome.value.replaceAll('_', ' ')),
-
-                    if (record.hasEvidence)
+                    if (record.hasEvidence && !orders.isTechnician)
                       TextButton.icon(
                         icon: const Icon(Icons.image),
                         label: const Text('View evidence'),
@@ -71,7 +75,6 @@ class MaintenanceVerificationScreen extends StatelessWidget {
                             record.evidencePath!,
                             3600,
                           );
-
                           showDialog(
                             context: context,
                             builder: (_) => AlertDialog(
@@ -83,13 +86,11 @@ class MaintenanceVerificationScreen extends StatelessWidget {
                                       snapshot.error.toString(),
                                     );
                                   }
-
                                   if (!snapshot.hasData) {
                                     return const Center(
                                       child: CircularProgressIndicator(),
                                     );
                                   }
-
                                   return Image.network(snapshot.data!);
                                 },
                               ),
@@ -101,12 +102,10 @@ class MaintenanceVerificationScreen extends StatelessWidget {
                 ),
               ),
             ),
-
           if (!orders.isTechnician &&
               order?.status ==
                   WorkOrderStatus.awaitingVerification &&
               latest != null) ...[
-
             if (latest.outcome == MaintenanceOutcome.completed)
               FilledButton(
                 onPressed: orders.isSaving || orders.isLoading
@@ -114,7 +113,6 @@ class MaintenanceVerificationScreen extends StatelessWidget {
                     : () => _verify(context, true),
                 child: const Text('Approve maintenance'),
               ),
-
             OutlinedButton(
               onPressed: orders.isSaving || orders.isLoading
                   ? null
@@ -131,9 +129,7 @@ class MaintenanceVerificationScreen extends StatelessWidget {
     final records = context.read<MaintenanceRecordProvider>();
     final orders = context.read<WorkOrderProvider>();
     final reports = context.read<ReportLifecycleProvider>();
-
     String note = '';
-
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -158,21 +154,16 @@ class MaintenanceVerificationScreen extends StatelessWidget {
         ],
       ),
     );
-
     if (confirmed != true || !context.mounted) return;
-
     final success = await orders.verifyWorkOrder(
       workOrderId: records.workOrderId,
       approved: approved,
       note: note,
     );
-
     if (success && approved) {
       await reports.loadReports();
     }
-
     if (!context.mounted) return;
-
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(

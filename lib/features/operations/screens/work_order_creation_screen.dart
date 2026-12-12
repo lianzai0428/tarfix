@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/enums/priority.dart';
@@ -31,16 +31,13 @@ class _WorkOrderCreationScreenState
 
   Future<void> _pickDeadline() async {
     final now = DateTime.now();
-
     final date = await showDatePicker(
       context: context,
       initialDate: now,
       firstDate: now,
       lastDate: now.add(const Duration(days: 365)),
     );
-
     if (date == null || !mounted) return;
-
     setState(() {
       _dueAt = DateTime(
         date.year, date.month, date.day, 23, 59,
@@ -71,9 +68,7 @@ class _WorkOrderCreationScreenState
     if (!mounted) return;
 
     final message = success
-        ? provider.error ??
-        reports.error ??
-        'WorkOrder created successfully'
+        ? provider.error ?? reports.error ?? 'WorkOrder created successfully'
         : provider.error ?? 'Creation failed';
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -112,9 +107,7 @@ class _WorkOrderCreationScreenState
                 return null;
               },
             ),
-
             const SizedBox(height: 16),
-
             DropdownButton<Priority>(
               isExpanded: true,
               value: _priority,
@@ -130,7 +123,6 @@ class _WorkOrderCreationScreenState
                 }
               },
             ),
-
             ListTile(
               title: const Text('Deadline'),
               subtitle: Text(
@@ -141,7 +133,6 @@ class _WorkOrderCreationScreenState
               trailing: const Icon(Icons.calendar_month),
               onTap: _pickDeadline,
             ),
-
             if (_dueAt != null)
               TextButton(
                 onPressed: () {
@@ -149,14 +140,11 @@ class _WorkOrderCreationScreenState
                 },
                 child: const Text('Remove deadline'),
               ),
-
             if (_priority == Priority.high)
               const Text(
                 'High-priority WorkOrders require a deadline.',
               ),
-
             const SizedBox(height: 16),
-
             FilledButton(
               onPressed: provider.isSaving ||
                   provider.isLoading ||
@@ -164,9 +152,7 @@ class _WorkOrderCreationScreenState
                   ? null
                   : _submit,
               child: Text(
-                provider.isSaving
-                    ? 'Creating...'
-                    : 'Create WorkOrder',
+                provider.isSaving ? 'Creating...' : 'Create WorkOrder',
               ),
             ),
           ],

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/database/supabase_config.dart';
@@ -6,6 +6,8 @@ import '../../../core/enums/announcement_target_type.dart';
 import '../../../core/models/announcement.dart';
 import '../../../core/providers/announcement_provider.dart';
 import '../repositories/technician_repository.dart';
+
+import 'package:intl/intl.dart';
 
 class AnnouncementScreen extends StatelessWidget {
   const AnnouncementScreen({super.key});
@@ -200,6 +202,71 @@ class AnnouncementScreen extends StatelessWidget {
             icon: const Icon(Icons.add),
             label: const Text('Publish announcement'),
           ),
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: TextFormField(
+            initialValue: provider.searchQuery,
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.search),
+              hintText: 'Search announcements',
+            ),
+            onChanged: provider.setSearchQuery,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: DropdownButton<String>(
+            isExpanded: true,
+            value: provider.categories.contains(
+              provider.categoryFilter,
+            )
+                ? provider.categoryFilter!
+                : '',
+            items: [
+              const DropdownMenuItem(
+                value: '',
+                child: Text('All categories'),
+              ),
+              for (final category in provider.categories)
+                DropdownMenuItem(
+                  value: category,
+                  child: Text(category),
+                ),
+            ],
+            onChanged: (value) {
+              provider.setCategoryFilter(
+                value == '' ? null : value,
+              );
+            },
+          ),
+        ),
+        Wrap(
+          spacing: 8,
+          children: [
+            ChoiceChip(
+              label: const Text('All'),
+              selected: provider.targetFilter == null,
+              onSelected: (_) =>
+                  provider.setTargetFilter(null),
+            ),
+            ChoiceChip(
+              label: const Text('Campus'),
+              selected: provider.targetFilter ==
+                  AnnouncementTargetType.campus,
+              onSelected: (_) => provider.setTargetFilter(
+                AnnouncementTargetType.campus,
+              ),
+            ),
+            ChoiceChip(
+              label: const Text('Global'),
+              selected: provider.targetFilter ==
+                  AnnouncementTargetType.all,
+              onSelected: (_) => provider.setTargetFilter(
+                AnnouncementTargetType.all,
+              ),
+            ),
+          ],
+        ),
 
         if (provider.error != null)
           Text(provider.error!),
@@ -213,15 +280,30 @@ class AnnouncementScreen extends StatelessWidget {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(12),
               children: [
-                if (provider.announcements.isEmpty)
-                  const Text('No announcements'),
-
-                for (final item in provider.announcements)
+                if (provider.filteredAnnouncements.isEmpty)
+                  const Text('No matching announcements'),
+                for (final item in provider.filteredAnnouncements)
                   Card(
                     child: ListTile(
                       title: Text(item.title),
-                      subtitle: Text(
-                        '${item.category}\n${item.message}',
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${item.category} · '
+                                '${item.targetType == AnnouncementTargetType.all
+                                ? 'All campuses'
+                                : 'Campus-specific'}',
+                          ),
+                          const SizedBox(height: 8),
+                          Text(item.message),
+                          const SizedBox(height: 8),
+                          Text(
+                            DateFormat('dd MMM yyyy, hh:mm a')
+                                .format(item.publishedAt.toLocal()),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
                       ),
                       trailing: !provider.isAdmin
                           ? null
@@ -256,7 +338,7 @@ class AnnouncementScreen extends StatelessWidget {
                           );
 
                           if (confirmed != true ||
-                              !context.mounted) return;
+                              !context.mounted) {return;}
 
                           final success =
                           await provider.deleteAnnouncement(

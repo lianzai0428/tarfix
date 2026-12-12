@@ -5,8 +5,13 @@ import '../../../core/enums/priority.dart';
 import '../models/work_order.dart';
 import '../repositories/report_lifecycle_repository.dart';
 
+import '../../../core/models/report_status_history.dart';
+import '../../../core/repositories/report_status_history_repository.dart';
+
 class ReportLifecycleProvider extends ChangeNotifier {
   final _repository = ReportLifecycleRepository();
+  final _historyRepository = ReportStatusHistoryRepository();
+
 
   List<Map<String, dynamic>> _reports = [];
 
@@ -240,6 +245,12 @@ class ReportLifecycleProvider extends ChangeNotifier {
 
       return unresolved && report['priority'] == 'high';
     }).length;
+  }
+
+  Future<List<ReportStatusHistory>> fetchHistory(
+      String reportId,
+  ) {
+    return _historyRepository.fetchHistory(reportId);
   }
 
   void _notify() {

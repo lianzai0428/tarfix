@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/enums/maintenance_report_status.dart';
@@ -12,7 +12,6 @@ class ReportQueueScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ReportLifecycleProvider>();
-
     final reports = provider.filteredReports;
 
     return Padding(
@@ -23,9 +22,7 @@ class ReportQueueScreen extends StatelessWidget {
             '${provider.totalCount} reports | '
                 '${provider.pendingCount} pending',
           ),
-
           const SizedBox(height: 12),
-
           TextFormField(
             initialValue: provider.searchQuery,
             decoration: const InputDecoration(
@@ -35,7 +32,6 @@ class ReportQueueScreen extends StatelessWidget {
             ),
             onChanged: provider.setSearchQuery,
           ),
-
           Row(
             children: [
               Expanded(
@@ -63,9 +59,7 @@ class ReportQueueScreen extends StatelessWidget {
                   },
                 ),
               ),
-
               const SizedBox(width: 12),
-
               Expanded(
                 child: DropdownButton<String>(
                   isExpanded: true,
@@ -95,7 +89,6 @@ class ReportQueueScreen extends StatelessWidget {
               ),
             ],
           ),
-
           Expanded(
             child: provider.isLoading
                 ? const Center(
@@ -106,8 +99,7 @@ class ReportQueueScreen extends StatelessWidget {
               child: ListView.builder(
                 physics:
                 const AlwaysScrollableScrollPhysics(),
-                itemCount:
-                reports.isEmpty || provider.error != null
+                itemCount: reports.isEmpty || provider.error != null
                     ? 1
                     : reports.length,
                 itemBuilder: (context, index) {
@@ -120,15 +112,12 @@ class ReportQueueScreen extends StatelessWidget {
                       ),
                     );
                   }
-
                   if (reports.isEmpty) {
                     return const Center(
                       child: Text('No matching reports'),
                     );
                   }
-
                   final report = reports[index];
-
                   return Card(
                     child: ListTile(
                       title: Text(report['title']),
@@ -159,6 +148,81 @@ class ReportQueueScreen extends StatelessWidget {
                 },
               ),
             ),
+          ),
+          ExpansionTile(
+            leading: const Icon(Icons.filter_list),
+            title: const Text('More Filters'),
+            children: [
+              DropdownButton<String>(
+                isExpanded: true,
+                value: provider.campusOptions
+                    .containsKey(provider.campusFilter)
+                    ? provider.campusFilter!
+                    : 'all',
+                items: [
+                  const DropdownMenuItem(
+                    value: 'all',
+                    child: Text('All campuses'),
+                  ),
+                  for (final campus
+                  in provider.campusOptions.entries)
+                    DropdownMenuItem(
+                      value: campus.key,
+                      child: Text(campus.value),
+                    ),
+                ],
+                onChanged: (value) {
+                  provider.setCampusFilter(
+                    value == 'all' ? null : value,
+                  );
+                },
+              ),
+              DropdownButton<String>(
+                isExpanded: true,
+                value: provider.categoryOptions.contains(provider.categoryFilter)
+                    ? provider.categoryFilter!
+                    : '',
+                items: [
+                  const DropdownMenuItem(
+                    value: '',
+                    child: Text('All issue categories'),
+                  ),
+                  for (final category in provider.categoryOptions)
+                    DropdownMenuItem(
+                      value: category,
+                      child: Text(category),
+                    ),
+                ],
+                onChanged: (value) {
+                  provider.setCategoryFilter(
+                    value == '' ? null : value,
+                  );
+                },
+              ),
+              DropdownButton<String>(
+                isExpanded: true,
+                value: provider.sortBy,
+                items: const [
+                  DropdownMenuItem(
+                    value: 'newest',
+                    child: Text('Newest first'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'oldest',
+                    child: Text('Oldest first'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'priority',
+                    child: Text('Highest priority first'),
+                  ),
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    provider.setSortBy(value);
+                  }
+                },
+              ),
+            ],
           ),
         ],
       ),

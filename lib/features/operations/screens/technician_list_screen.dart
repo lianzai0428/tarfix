@@ -1,9 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models/technician.dart';
 import '../providers/technician_provider.dart';
 import 'technician_form_screen.dart';
+
+import '../../../core/enums/employment_type.dart';
 
 class TechnicianListScreen extends StatelessWidget {
   const TechnicianListScreen({super.key});
@@ -38,9 +40,7 @@ class TechnicianListScreen extends StatelessWidget {
         ],
       ),
     );
-
     if (confirmed != true || !context.mounted) return;
-
     final provider = context.read<TechnicianProvider>();
 
     final success = await provider.setTechnicianActive(
@@ -60,10 +60,135 @@ class TechnicianListScreen extends StatelessWidget {
     );
   }
 
+  void _showFilters(BuildContext context) {
+    final provider = context.read<TechnicianProvider>();
+    showDialog<void>(
+      context: context,
+      builder: (_) =>
+      ChangeNotifierProvider<TechnicianProvider>.value(
+        value: provider,
+        child: Consumer<TechnicianProvider>(
+          builder: (context, provider, _) {
+            final campuses = provider.campusOptions;
+            final specializations = provider.specializations;
+            return AlertDialog(
+              title: const Text('Filter Technicians'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Employment Type'),
+                    DropdownButton<EmploymentType>(
+                      isExpanded: true,
+                      value: provider.employmentFilter,
+                      items: [
+                        const DropdownMenuItem<EmploymentType>(
+                          value: null,
+                          child: Text('All employment types'),
+                        ),
+                        for (final type in EmploymentType.values)
+                          DropdownMenuItem(
+                            value: type,
+                            child: Text(type.name),
+                          ),
+                      ],
+                      onChanged: provider.setEmploymentFilter,
+                    ),
+                    const SizedBox(height: 12),
+                    const Text('Status'),
+                    DropdownButton<bool>(
+                      isExpanded: true,
+                      value: provider.activeFilter,
+                      items: const [
+                        DropdownMenuItem<bool>(
+                          value: null,
+                          child: Text('All statuses'),
+                        ),
+                        DropdownMenuItem(
+                          value: true,
+                          child: Text('Active'),
+                        ),
+                        DropdownMenuItem(
+                          value: false,
+                          child: Text('Inactive'),
+                        ),
+                      ],
+                      onChanged: provider.setActiveFilter,
+                    ),
+                    const SizedBox(height: 12),
+                    const Text('Specialization'),
+                    DropdownButton<String>(
+                      isExpanded: true,
+                      value: specializations.contains(provider.specializationFilter,)
+                          ? provider.specializationFilter
+                          : null,
+                      items: [
+                        const DropdownMenuItem<String>(
+                          value: null,
+                          child: Text('All specializations'),
+                        ),
+                        for (final specialization
+                        in specializations)
+                          DropdownMenuItem(
+                            value: specialization,
+                            child: Text(
+                              specialization,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged:
+                      provider.setSpecializationFilter,
+                    ),
+                    const SizedBox(height: 12),
+                    const Text('Campus'),
+                    DropdownButton<String>(
+                      isExpanded: true,
+                      value: campuses.containsKey(provider.campusFilter,)
+                          ? provider.campusFilter
+                          : null,
+                      items: [
+                        const DropdownMenuItem<String>(
+                          value: null,
+                          child: Text('All campuses'),
+                        ),
+                        for (final campus in campuses.entries)
+                          DropdownMenuItem(
+                            value: campus.key,
+                            child: Text(campus.value),
+                          ),
+                      ],
+                      onChanged: provider.setCampusFilter,
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    provider.setEmploymentFilter(null);
+                    provider.setActiveFilter(null);
+                    provider.setSpecializationFilter(null);
+                    provider.setCampusFilter(null);
+                  },
+                  child: const Text('Clear Filters'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Done'),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<TechnicianProvider>();
-
     return Padding(
       padding: const EdgeInsets.all(12),
       child: Column(
@@ -72,9 +197,7 @@ class TechnicianListScreen extends StatelessWidget {
             '${provider.totalCount} Technicians | '
                 '${provider.activeCount} active',
           ),
-
           const SizedBox(height: 12),
-
           TextFormField(
             initialValue: provider.searchQuery,
             decoration: const InputDecoration(
@@ -84,9 +207,13 @@ class TechnicianListScreen extends StatelessWidget {
             ),
             onChanged: provider.setSearchQuery,
           ),
-
           const SizedBox(height: 8),
-
+          OutlinedButton.icon(
+            onPressed: () => _showFilters(context),
+            icon: const Icon(Icons.filter_list),
+            label: const Text('Filter Technicians'),
+          ),
+          const SizedBox(height: 8),
           FilledButton.icon(
             onPressed: provider.isSaving || provider.isLoading
                 ? null
@@ -102,10 +229,8 @@ class TechnicianListScreen extends StatelessWidget {
             icon: const Icon(Icons.person_add),
             label: const Text('Register Technician'),
           ),
-
           if (provider.error != null)
             Text(provider.error!),
-
           Expanded(
             child: provider.isLoading
                 ? const Center(
@@ -119,7 +244,6 @@ class TechnicianListScreen extends StatelessWidget {
                 children: [
                   if (provider.filteredTechnicians.isEmpty)
                     const Text('No matching Technicians'),
-
                   for (final technician
                   in provider.filteredTechnicians)
                     Card(
@@ -133,7 +257,6 @@ class TechnicianListScreen extends StatelessWidget {
                               '${technician.employmentType.name}',
                         ),
                         isThreeLine: true,
-
                         trailing: Switch(
                           value: technician.isActive,
                           onChanged: provider.isSaving
@@ -144,7 +267,6 @@ class TechnicianListScreen extends StatelessWidget {
                             value,
                           ),
                         ),
-
                         onTap: () {
                           Navigator.push(
                             context,

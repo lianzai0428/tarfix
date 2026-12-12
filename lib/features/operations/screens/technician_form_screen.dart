@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/enums/employment_type.dart';
@@ -154,20 +154,13 @@ class _TechnicianFormScreenState extends State<TechnicianFormScreen> {
               child: Text(snapshot.error.toString()),
             );
           }
-
           if (!snapshot.hasData) {
             return const Center(
               child: CircularProgressIndicator(),
             );
           }
-
           final campuses = snapshot.data!;
-
-          final selectedCampus =
-          campuses.containsKey(_campusId)
-              ? _campusId
-              : null;
-
+          final selectedCampus = campuses.containsKey(_campusId) ? _campusId : null;
           return Form(
             key: _formKey,
             child: ListView(
@@ -190,7 +183,6 @@ class _TechnicianFormScreenState extends State<TechnicianFormScreen> {
                         ? 'Email is required'
                         : null,
                   ),
-
                 TextFormField(
                   initialValue: _specialization,
                   decoration: const InputDecoration(
@@ -202,7 +194,6 @@ class _TechnicianFormScreenState extends State<TechnicianFormScreen> {
                       ? 'Specialization is required'
                       : null,
                 ),
-
                 TextFormField(
                   initialValue: _contactInfo,
                   decoration: const InputDecoration(
@@ -210,11 +201,8 @@ class _TechnicianFormScreenState extends State<TechnicianFormScreen> {
                   ),
                   onChanged: (value) => _contactInfo = value,
                 ),
-
                 const SizedBox(height: 16),
-
                 const Text('Employment type'),
-
                 DropdownButton<EmploymentType>(
                   isExpanded: true,
                   value: _employmentType,
@@ -230,7 +218,6 @@ class _TechnicianFormScreenState extends State<TechnicianFormScreen> {
                     }
                   },
                 ),
-
                 if (_employmentType == EmploymentType.external)
                   TextFormField(
                     initialValue: _companyName,
@@ -243,11 +230,8 @@ class _TechnicianFormScreenState extends State<TechnicianFormScreen> {
                         ? 'Company name is required'
                         : null,
                   ),
-
                 const SizedBox(height: 16),
-
                 const Text('Campus affiliation'),
-
                 DropdownButton<String>(
                   isExpanded: true,
                   value: selectedCampus ?? '',
@@ -269,21 +253,16 @@ class _TechnicianFormScreenState extends State<TechnicianFormScreen> {
                     });
                   },
                 ),
-
                 const SizedBox(height: 24),
-
                 FilledButton(
-                  onPressed: _isSubmitting ||
-                      provider.isSaving ||
-                      provider.isLoading
-                      ? null
-                      : () => _submit(selectedCampus),
+                  onPressed: _isSubmitting || provider.isSaving || provider.isLoading
+                      ? null : () => _submit(selectedCampus),
                   child: Text(
                     _isSubmitting
                         ? 'Saving...'
                         : isEditing
-                        ? 'Save changes'
-                        : 'Register Technician',
+                          ? 'Save changes'
+                          : 'Register Technician',
                   ),
                 ),
               ],
