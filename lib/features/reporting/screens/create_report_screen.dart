@@ -716,7 +716,7 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
                               (loc) => DropdownMenuItem<String>(
                             value: loc.locationId,
                             child: Text(
-                              '${loc.name} (${ReportingUi.formatLabel(loc.locationType)})',
+                              '${provider.campusName(loc.campusId)} > ${loc.name}',
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),

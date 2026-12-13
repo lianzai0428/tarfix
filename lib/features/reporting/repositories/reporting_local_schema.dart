@@ -5,7 +5,7 @@ import 'package:sqflite/sqflite.dart';
 Future<void> createReportingTables(Database db) async {
   // 1. Unsubmitted report drafts
   await db.execute('''
-    CREATE TABLE report_drafts (
+    CREATE TABLE IF NOT EXISTS report_drafts (
       draft_id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL,
       location_id TEXT,
@@ -19,7 +19,7 @@ Future<void> createReportingTables(Database db) async {
 
   // 2. Offline cached maintenance reports (includes pending sync queue)
   await db.execute('''
-    CREATE TABLE cached_reports (
+    CREATE TABLE IF NOT EXISTS cached_reports (
       user_id TEXT NOT NULL,
       report_id TEXT NOT NULL,
       report_code TEXT NOT NULL,
@@ -40,7 +40,7 @@ Future<void> createReportingTables(Database db) async {
 
   // 3. Offline cached report status timeline
   await db.execute('''
-    CREATE TABLE cached_report_history (
+    CREATE TABLE IF NOT EXISTS cached_report_history (
       user_id TEXT NOT NULL,
       history_id TEXT NOT NULL,
       report_id TEXT NOT NULL,
@@ -55,7 +55,7 @@ Future<void> createReportingTables(Database db) async {
 
   // 4. Offline cached personal notifications
   await db.execute('''
-    CREATE TABLE cached_notifications (
+    CREATE TABLE IF NOT EXISTS cached_notifications (
       user_id TEXT NOT NULL,
       notification_id TEXT NOT NULL,
       report_id TEXT,
@@ -70,7 +70,7 @@ Future<void> createReportingTables(Database db) async {
 
   // 5. Offline lookup caches for report submission dropdowns (scoped by user_id)
   await db.execute('''
-    CREATE TABLE cached_issue_categories (
+    CREATE TABLE IF NOT EXISTS cached_issue_categories (
       user_id TEXT NOT NULL,
       issue_category_id TEXT NOT NULL,
       name TEXT NOT NULL,
@@ -80,7 +80,7 @@ Future<void> createReportingTables(Database db) async {
   ''');
 
   await db.execute('''
-    CREATE TABLE cached_locations (
+    CREATE TABLE IF NOT EXISTS cached_locations (
       user_id TEXT NOT NULL,
       location_id TEXT NOT NULL,
       campus_id TEXT NOT NULL,
@@ -93,7 +93,7 @@ Future<void> createReportingTables(Database db) async {
   ''');
 
   await db.execute('''
-    CREATE TABLE cached_assets (
+    CREATE TABLE IF NOT EXISTS cached_assets (
       user_id TEXT NOT NULL,
       asset_id TEXT NOT NULL,
       asset_code TEXT NOT NULL,
@@ -109,7 +109,7 @@ Future<void> createReportingTables(Database db) async {
 
   // 6. Offline read-only cache for campus announcements (M3 read contract)
   await db.execute('''
-    CREATE TABLE cached_announcements (
+    CREATE TABLE IF NOT EXISTS cached_announcements (
       user_id TEXT NOT NULL,
       announcement_id TEXT NOT NULL,
       title TEXT NOT NULL,
@@ -126,7 +126,7 @@ Future<void> createReportingTables(Database db) async {
 
   // 7. Offline read-only cache for scheduled maintenance events (M2 read contract)
   await db.execute('''
-    CREATE TABLE cached_maintenance_events (
+    CREATE TABLE IF NOT EXISTS cached_maintenance_events (
       user_id TEXT NOT NULL,
       event_id TEXT NOT NULL,
       title TEXT NOT NULL,
@@ -142,24 +142,24 @@ Future<void> createReportingTables(Database db) async {
 
   // Indexes for per-user queries and sync lookups
   await db.execute(
-    'CREATE INDEX idx_report_drafts_user ON report_drafts(user_id, updated_at DESC)',
+    'CREATE INDEX IF NOT EXISTS idx_report_drafts_user ON report_drafts(user_id, updated_at DESC)',
   );
   await db.execute(
-    'CREATE INDEX idx_cached_reports_user ON cached_reports(user_id, reported_at DESC)',
+    'CREATE INDEX IF NOT EXISTS idx_cached_reports_user ON cached_reports(user_id, reported_at DESC)',
   );
   await db.execute(
-    'CREATE INDEX idx_cached_reports_sync ON cached_reports(user_id, sync_status)',
+    'CREATE INDEX IF NOT EXISTS idx_cached_reports_sync ON cached_reports(user_id, sync_status)',
   );
   await db.execute(
-    'CREATE INDEX idx_cached_history_report ON cached_report_history(user_id, report_id, changed_at ASC)',
+    'CREATE INDEX IF NOT EXISTS idx_cached_history_report ON cached_report_history(user_id, report_id, changed_at ASC)',
   );
   await db.execute(
-    'CREATE INDEX idx_cached_notifications_user ON cached_notifications(user_id, is_read, created_at DESC)',
+    'CREATE INDEX IF NOT EXISTS idx_cached_notifications_user ON cached_notifications(user_id, is_read, created_at DESC)',
   );
   await db.execute(
-    'CREATE INDEX idx_cached_announcements_user ON cached_announcements(user_id, published_at DESC)',
+    'CREATE INDEX IF NOT EXISTS idx_cached_announcements_user ON cached_announcements(user_id, published_at DESC)',
   );
   await db.execute(
-    'CREATE INDEX idx_cached_events_user ON cached_maintenance_events(user_id, start_at ASC)',
+    'CREATE INDEX IF NOT EXISTS idx_cached_events_user ON cached_maintenance_events(user_id, start_at ASC)',
   );
 }

@@ -9,7 +9,7 @@ class AssetRepository {
 
   Future<List<AssetCategory>> getCategories() async {
     try {
-      final rows = await _supabase.from('asset_categories').select().order('name');
+      final rows = await _supabase.from('asset_categories').select().order('name', ascending: true);
       final db = await LocalDatabase().database;
       final batch = db.batch();
       batch.delete('resource_asset_categories');
@@ -31,7 +31,7 @@ class AssetRepository {
     try {
       var query = _supabase.from('assets').select().eq('is_deleted', false);
       if (locationId != null) query = query.eq('location_id', locationId);
-      final rows = await query.order('asset_code');
+      final rows = await query.order('asset_code', ascending: true);
       final db = await LocalDatabase().database;
       final batch = db.batch();
       if (locationId == null) {
@@ -75,7 +75,11 @@ class AssetRepository {
 
   /// Explicit update only. Reports/work orders never call this automatically
   /// (Asset Independence rule).
-  Future<void> updateAsset(String id, Map<String, dynamic> changes) async {
+  Future<void> updateAsset(String id, Map<String, dynamic> changes,
+  ) async {
+    if (changes['lifecycle_status'] == 'retired') {
+      changes['is_deleted'] = true;
+    }
     await _supabase.from('assets').update(changes).eq('asset_id', id);
   }
 
@@ -89,4 +93,77 @@ class AssetRepository {
 
   Map<String, dynamic> _toLocalRow(Asset a) =>
       {...a.toJson(), 'is_deleted': a.isDeleted ? 1 : 0};
+
+
+  //M3: extra integration features:
+
+  Future<List<Map<String, dynamic>>> getMaintenanceHistory(
+      String assetId,
+      ) async {
+    final rows = await _supabase
+        .from('maintenance_reports')
+        .select('''
+        report_id,
+        report_code,
+        title,
+        current_status,
+        reported_at,
+        work_orders (
+          work_order_id,
+          work_order_code,
+          status,
+          maintenance_records (
+            maintenance_record_id,
+            findings,
+            fault_cause,
+            action_taken,
+            outcome,
+            recorded_at
+          )
+        )
+      ''')
+        .eq('asset_id', assetId)
+        .order('reported_at', ascending: false);
+
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  Future<List<Map<String, dynamic>>> getReferenceItems(
+      String table,
+      ) async {
+    final rows = await _supabase
+        .from(table)
+        .select()
+        .order(table == 'campuses' ? 'campus_name' : 'name', ascending: true,);
+
+
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  Future<void> saveReferenceItem(
+      String table,
+      String idColumn,
+      String? id,
+      Map<String, dynamic> data,
+      ) async {
+    if (id == null) {
+      await _supabase.from(table).insert(data);
+    } else {
+      await _supabase
+          .from(table)
+          .update(data)
+          .eq(idColumn, id);
+    }
+  }
+
+  Future<void> deleteReferenceItem(
+      String table,
+      String idColumn,
+      String id,
+      ) async {
+    await _supabase
+        .from(table)
+        .delete()
+        .eq(idColumn, id);
+  }
 }

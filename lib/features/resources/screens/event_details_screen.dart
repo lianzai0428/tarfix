@@ -2,13 +2,13 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tarfix/features/resources/providers/event_provider.dart';
-import 'package:tarfix/features/resources/screens/events_list_screen.dart'
-    show eventStatusColors, eventStatusLabel;
 
-const _navy = Color(0xFF1B3A6B);
-const _background = Color(0xFFF4F6FA);
+import '../../operations/screens/work_order_creation_screen.dart';
+import '../../operations/screens/work_order_details_screen.dart';
+import '../../reporting/widgets/reporting_ui.dart';
 
-/// Admin view of one event, with its read-only linked work order and a cancel action.
+
+
 class EventDetailsScreen extends StatelessWidget {
   final String eventId;
 
@@ -27,22 +27,18 @@ class EventDetailsScreen extends StatelessWidget {
     }
 
     final status = event.effectiveStatus();
-    final colors = eventStatusColors(status);
     final fmt = DateFormat('d MMM yyyy, h:mm a');
     final canCancel = status == 'scheduled' || status == 'ongoing';
 
     return Scaffold(
-      backgroundColor: _background,
       appBar: AppBar(
         title: const Text('Event'),
-        backgroundColor: _navy,
-        foregroundColor: Colors.white,
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Card(
-            color: Colors.white,
+            color: Theme.of(context).cardColor,
             elevation: 0,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Padding(
@@ -54,19 +50,7 @@ class EventDetailsScreen extends StatelessWidget {
                       style: const TextStyle(
                           fontSize: 20, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 8),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: colors.$2,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(eventStatusLabel(status),
-                        style: TextStyle(
-                            color: colors.$1,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600)),
-                  ),
+                  ReportingUi.statusBadge(status),
                   const SizedBox(height: 16),
                   _row('Category', event.category),
                   _row('Location', provider.locationName(event.locationId)),
@@ -78,7 +62,7 @@ class EventDetailsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Card(
-            color: Colors.white,
+            color: Theme.of(context).cardColor,
             elevation: 0,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Padding(
@@ -86,21 +70,100 @@ class EventDetailsScreen extends StatelessWidget {
               child: FutureBuilder<List<Map<String, dynamic>>>(
                 future: provider.workOrdersFor(event.id),
                 builder: (context, snapshot) {
-                  final orders = snapshot.data ?? const [];
+                  if (snapshot.connectionState ==
+                      ConnectionState.waiting) {
+                    return const Center(
+                      child: CircularProgressIndicator(),
+                    );
+                  }
+
+                  if (snapshot.hasError) {
+                    return const Text('Unable to retrieve WorkOrders');
+                  }
+
+                  final orders = snapshot.data ?? [];
+
+                  final hasActiveOrder = orders.any((order) {
+                    final status = order['status'];
+
+                    return status != 'closed' &&
+                        status != 'cancelled';
+                  });
+
+                  final canCreate =
+                      (status == 'scheduled' ||
+                          status == 'ongoing') &&
+                          !hasActiveOrder;
+
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Linked work order',
-                          style: TextStyle(fontWeight: FontWeight.w700)),
+                      const Text(
+                        'Linked WorkOrders',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+
                       const SizedBox(height: 8),
-                      if (snapshot.connectionState == ConnectionState.waiting)
-                        const Text('Loading...')
-                      else if (orders.isEmpty)
-                        const Text('No work order yet')
-                      else
-                        for (final o in orders)
-                          Text('${o['work_order_code']} · '
-                              '${_label(o['status'] as String)}'),
+
+                      if (orders.isEmpty)
+                        const Text('No WorkOrder yet'),
+
+                      for (final order in orders)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            order['work_order_code'] as String,
+                          ),
+                          subtitle: Text(
+                            _label(order['status'] as String),
+                          ),
+                          trailing: const Icon(Icons.chevron_right),
+
+                          onTap: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute( // push to m3 WO detail
+                                builder: (_) => WorkOrderDetailsScreen(
+                                  workOrderId:
+                                  order['work_order_id'] as String,
+                                ),
+                              ),
+                            );
+
+                            if (context.mounted) {
+                              await provider.load();
+                            }
+                          },
+                        ),
+
+                      if (canCreate) ...[
+                        const SizedBox(height: 12),
+
+                        FilledButton.icon(
+                          icon: const Icon(Icons.add),
+                          label: const Text('Create WorkOrder'),
+
+                          onPressed: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    WorkOrderCreationScreen(
+                                      eventId: event.id,
+                                      eventStartAt: event.startAt,
+                                      eventEndAt: event.endAt,
+                                    ),
+                              ),
+                            );
+
+                            if (context.mounted) {
+                              await provider.load();
+                            }
+                          },
+                        ),
+                      ],
                     ],
                   );
                 },
@@ -131,7 +194,9 @@ class EventDetailsScreen extends StatelessWidget {
             SizedBox(
               width: 90,
               child: Text(label,
-                  style: const TextStyle(color: Color(0xFF4A5A75))),
+                style: TextStyle(
+                  color: ReportingTheme.textSecondary,
+                ),),
             ),
             Expanded(
               child: Text(value,

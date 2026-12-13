@@ -10,7 +10,7 @@ class EventRepository {
     try {
       // Best-effort: store scheduled -> ongoing -> ended by the clock. Never blocks reading.
       await syncStatuses();
-      final rows = await _supabase.from('maintenance_events').select().order('start_at');
+      final rows = await _supabase.from('maintenance_events').select().order('start_at', ascending: true);
       final db = await LocalDatabase().database;
       final batch = db.batch();
       batch.delete('resource_events');
@@ -46,19 +46,17 @@ class EventRepository {
     } catch (_) {}
   }
 
-  /// Work orders created from this event, newest first (read-only for M2).
-  /// Returns an empty list when the table cannot be read.
-  Future<List<Map<String, dynamic>>> getWorkOrdersForEvent(String eventId) async {
-    try {
-      final rows = await _supabase
-          .from('work_orders')
-          .select('work_order_code, status')
-          .eq('event_id', eventId)
-          .order('created_at', ascending: false);
-      return List<Map<String, dynamic>>.from(rows);
-    } catch (_) {
-      return [];
-    }
+  /// Work orders(m3) created from this event(m2), newest first.
+  Future<List<Map<String, dynamic>>> getWorkOrdersForEvent(
+      String eventId,
+  ) async {
+    final rows = await _supabase
+        .from('work_orders')
+        .select('work_order_id, work_order_code, status')
+        .eq('event_id', eventId)
+        .order('created_at', ascending: false);
+
+    return List<Map<String, dynamic>>.from(rows);
   }
 
   Future<void> createEvent({

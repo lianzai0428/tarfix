@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:tarfix/core/database/supabase_config.dart';
 import 'package:tarfix/features/reporting/models/reporting_models.dart';
 import 'package:tarfix/features/reporting/providers/reporting_provider.dart';
-import 'package:tarfix/features/reporting/screens/accessibility_settings_screen.dart';
+import 'package:tarfix/core/auth/screens/profile_screen.dart';
 import 'package:tarfix/features/reporting/screens/announcements_events_screen.dart';
 import 'package:tarfix/features/reporting/screens/create_report_screen.dart';
 import 'package:tarfix/features/reporting/screens/drafts_screen.dart';
@@ -13,6 +13,10 @@ import 'package:tarfix/features/reporting/screens/notifications_screen.dart';
 import 'package:tarfix/features/reporting/screens/report_detail_screen.dart';
 import 'package:tarfix/features/reporting/widgets/reporting_ui.dart';
 
+
+
+import 'dart:async';
+import 'package:supabase_flutter/supabase_flutter.dart';
 // Polished main dashboard for Reporters with Dark/Light mode and text scaling support.
 class ReporterHomeScreen extends StatefulWidget {
   final String? reporterId;
@@ -30,18 +34,96 @@ class ReporterHomeScreen extends StatefulWidget {
 
 class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
   String _selectedFilter = 'all';
+  RealtimeChannel? _channel;
+  Timer? _refreshTimer;
 
   String get _effectiveReporterId =>
       widget.reporterId ?? SupabaseConfig.client.auth.currentUser?.id ?? '';
 
+  void _subscribeRealtime() {
+    final supabase = SupabaseConfig.client;
+    final userId = _effectiveReporterId;
+
+    _channel = supabase.channel('reporter-updates-$userId');
+    _channel!.onPostgresChanges(
+      event: PostgresChangeEvent.all,
+      schema: 'public',
+      table: 'maintenance_reports',
+      filter: PostgresChangeFilter(
+        type: PostgresChangeFilterType.eq,
+        column: 'reporter_id',
+        value: userId,
+      ),
+      callback: (_) => _scheduleRefresh(),
+    );
+    _channel!.onPostgresChanges(
+      event: PostgresChangeEvent.all,
+      schema: 'public',
+      table: 'notifications',
+      filter: PostgresChangeFilter(
+        type: PostgresChangeFilterType.eq,
+        column: 'user_id',
+        value: userId,
+      ),
+      callback: (_) => _scheduleRefresh(),
+    );
+    _channel!.onPostgresChanges(
+      event: PostgresChangeEvent.all,
+      schema: 'public',
+      table: 'announcements',
+      callback: (_) => _scheduleRefresh(),
+    );
+    _channel!.onPostgresChanges(
+      event: PostgresChangeEvent.all,
+      schema: 'public',
+      table: 'maintenance_events',
+      callback: (_) => _scheduleRefresh(),
+    );
+    _channel!.subscribe((status, error) {
+      if (status == RealtimeSubscribeStatus.subscribed) {
+        _scheduleRefresh();
+      }
+    });
+  }
+
+  void _scheduleRefresh() {
+    if (!mounted) return;
+    _refreshTimer?.cancel();
+    _refreshTimer = Timer(
+      const Duration(milliseconds: 500),
+          () async {
+        if (!mounted) return;
+        final provider = context.read<ReportingProvider>();
+        if (provider.isLoading || provider.isSubmitting) {
+          _scheduleRefresh();
+          return;
+        }
+        await provider.refreshRealtime(_effectiveReporterId);
+      },
+    );
+  }
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_effectiveReporterId.isNotEmpty) {
-        context.read<ReportingProvider>().initialize(_effectiveReporterId);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || _effectiveReporterId.isEmpty) return;
+      await context
+          .read<ReportingProvider>()
+          .initialize(_effectiveReporterId);
+      if (mounted) {
+        _subscribeRealtime();
       }
     });
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    if (_channel != null) {
+      SupabaseConfig.client.removeChannel(_channel!);
+    }
+    super.dispose();
   }
 
   List<MaintenanceReport> _applyFilter(List<MaintenanceReport> reports) {
@@ -163,15 +245,20 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
                   : () => provider.refreshReports(_effectiveReporterId),
             ),
             IconButton(
-              tooltip: 'Display & Accessibility',
+              tooltip: 'Profile',
               icon: Icon(
-                Icons.tune_rounded,
+                Icons.person_outline,
                 color: ReportingTheme.textPrimary,
               ),
               onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => const AccessibilitySettingsScreen(),
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(
+                        title: const Text('Profile'),
+                      ),
+                      body: const ProfileScreen(),
+                    ),
                   ),
                 );
               },

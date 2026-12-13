@@ -236,26 +236,27 @@ class ReportingRepository {
     final db = await LocalDatabase().database;
 
     // 1. Persist locally first for offline resilience.
-    await db.insert(
-      'cached_reports',
-      {...draftReport.toSqliteMap(), 'user_id': reporterId},
-      conflictAlgorithm: ConflictAlgorithm.replace,
+    final initialHistory = ReportStatusHistoryItem(
+      historyId: reportId,
+      reportId: reportId,
+      oldStatus: null,
+      newStatus: 'pending',
+      changedBy: reporterId,
+      note: 'Report submitted',
+      changedAt: now,
     );
-
-    // 2. Attempt immediate upload to Supabase.
-    try {
-      await _supabase
-          .from('maintenance_reports')
-          .insert(draftReport.toSupabaseInsertMap());
-      await db.update(
+    await db.transaction((txn) async {
+      await txn.insert(
         'cached_reports',
-        {'sync_status': 'synced'},
-        where: 'user_id = ? AND report_id = ?',
-        whereArgs: [reporterId, reportId],
+        {...draftReport.toSqliteMap(), 'user_id': reporterId},
+        conflictAlgorithm: ConflictAlgorithm.replace,
       );
-    } catch (_) {
-      // Remain in 'pending_create' state until next online sync.
-    }
+      await txn.insert(
+        'cached_report_history',
+        {...initialHistory.toMap(), 'user_id': reporterId},
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    });
 
     final allReports = await _getLocalReportsByUser(reporterId);
     return allReports.firstWhere(
@@ -325,36 +326,6 @@ class ReportingRepository {
       whereArgs: [userId, existingReport.reportId],
     );
 
-    // 2. Attempt immediate synchronization with Supabase.
-    try {
-      if (isPendingCreate) {
-        await _supabase
-            .from('maintenance_reports')
-            .insert(updatedReport.toSupabaseInsertMap());
-      } else {
-        await _supabase
-            .from('maintenance_reports')
-            .update({
-          'location_id': updatedReport.locationId,
-          'asset_id': updatedReport.assetId,
-          'issue_category_id': updatedReport.issueCategoryId,
-          'title': updatedReport.title,
-          'description': updatedReport.description,
-        })
-            .eq('report_id', existingReport.reportId)
-            .eq('current_status', 'pending');
-      }
-
-      await db.update(
-        'cached_reports',
-        {'sync_status': 'synced'},
-        where: 'user_id = ? AND report_id = ?',
-        whereArgs: [userId, existingReport.reportId],
-      );
-    } catch (_) {
-      // Remain locally queued for retry on the next sync cycle.
-    }
-
     final allReports = await _getLocalReportsByUser(userId);
     return allReports.firstWhere(
           (r) => r.reportId == existingReport.reportId,
@@ -363,9 +334,15 @@ class ReportingRepository {
   }
 
   // Push pending local mutations and pull latest remote reports into SQLite.
-  Future<List<MaintenanceReport>> syncAndGetReports(String reporterId) async {
-    await _pushUnsyncedReports(reporterId);
-
+  Future<List<MaintenanceReport>> syncAndGetReports(
+      String reporterId, {void Function(String, String)? onConflict, bool pushPending = true,
+  }) async {
+    if (pushPending) {
+      await _pushUnsyncedReports(
+        reporterId,
+        onConflict: onConflict,
+      );
+    }
     try {
       final remoteRaw = await _supabase
           .from('maintenance_reports')
@@ -389,7 +366,6 @@ class ReportingRepository {
             where: 'user_id = ? AND report_id = ?',
             whereArgs: [reporterId, report.reportId],
           );
-
           if (existing.isEmpty || existing.first['sync_status'] == 'synced') {
             await txn.insert(
               'cached_reports',
@@ -406,8 +382,45 @@ class ReportingRepository {
     return _getLocalReportsByUser(reporterId);
   }
 
+  //history synchronization helper
+  Future<void> _pushQueuedStatusHistory(
+      Database db,
+      MaintenanceReport report,
+      String reporterId,
+  ) async {
+    final historyRows = await db.query(
+      'cached_report_history',
+      where: 'user_id = ? AND report_id = ? '
+          'AND changed_by = ? AND new_status = ?',
+      whereArgs: [
+        reporterId,
+        report.reportId,
+        reporterId,
+        report.currentStatus,
+      ],
+      orderBy: 'changed_at DESC',
+      limit: 1,
+    );
+    if (historyRows.isEmpty) {
+      throw StateError('Pending status history not found.');
+    }
+    final entry = ReportStatusHistoryItem.fromMap(
+      historyRows.first,
+    );
+    await _supabase
+        .from('report_status_history')
+        .upsert(
+      entry.toMap(),
+      ignoreDuplicates: true,
+    );
+  }
+
   // Upload queued offline creations, content edits, and status updates to Supabase.
-  Future<void> _pushUnsyncedReports(String reporterId) async {
+  //
+  Future<void> _pushUnsyncedReports(
+      String reporterId, {
+        void Function(String, String)? onConflict,
+      }) async {
     final db = await LocalDatabase().database;
     final rows = await db.query(
       'cached_reports',
@@ -416,79 +429,201 @@ class ReportingRepository {
       orderBy: 'reported_at ASC',
     );
     final pendingList = rows.map(MaintenanceReport.fromMap).toList();
-
     for (final report in pendingList) {
       try {
+        var remote = await _supabase
+            .from('maintenance_reports')
+            .select()
+            .eq('report_id', report.reportId)
+            .eq('reporter_id', reporterId)
+            .maybeSingle();
+        final targetStatus = report.currentStatus;
         if (report.syncStatus == 'pending_create') {
-          await _supabase
-              .from('maintenance_reports')
-              .insert(report.toSupabaseInsertMap());
-          await db.update(
-            'cached_reports',
-            {'sync_status': 'synced'},
-            where: 'user_id = ? AND report_id = ?',
-            whereArgs: [reporterId, report.reportId],
-          );
-        } else if (report.syncStatus == 'pending_update') {
-          if (report.currentStatus == 'pending' ||
-              report.currentStatus == 'cancelled') {
-            final hasWorkOrder = await hasWorkOrderForReport(report.reportId);
-            if (hasWorkOrder) {
-              await db.update(
-                'cached_reports',
-                {'sync_status': 'synced'},
-                where: 'user_id = ? AND report_id = ?',
-                whereArgs: [reporterId, report.reportId],
-              );
-              continue;
-            }
+          if (remote == null) {
+            remote = await _supabase
+                .from('maintenance_reports')
+                .insert({
+                  ...report.toSupabaseInsertMap(),
+                  'current_status': 'pending',
+                })
+                .select()
+                .single();
           }
+          final existingHistory = await _supabase
+              .from('report_status_history')
+              .select('history_id, old_status')
+              .eq('report_id', report.reportId)
+              .eq('new_status', 'pending');
+          final hasInitialHistory = existingHistory.any(
+                (entry) => entry['old_status'] == null,
+          );
+          if (!hasInitialHistory) {
+            final initialHistory = ReportStatusHistoryItem(
+              historyId: report.reportId,
+              reportId: report.reportId,
+              oldStatus: null,
+              newStatus: 'pending',
+              changedBy: reporterId,
+              note: 'Report submitted',
+              changedAt: report.reportedAt,
+            );
+            await _supabase
+                .from('report_status_history')
+                .upsert(
+              initialHistory.toMap(),
+              ignoreDuplicates: true,
+            );
+          }
+        }
+        if (remote == null) continue;
+        if (report.syncStatus == 'pending_history') {
+          await _pushQueuedStatusHistory(
+            db,
+            report,
+            reporterId,
+          );
 
-          final updatePayload = <String, dynamic>{
-            'current_status': report.currentStatus,
-          };
-          if (report.currentStatus == 'pending') {
-            updatePayload.addAll({
+          final syncedReport = MaintenanceReport.fromMap(remote);
+
+          await db.insert(
+            'cached_reports',
+            {
+              ...syncedReport.toSqliteMap(),
+              'user_id': reporterId,
+            },
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+
+          continue;
+        }
+        final expectedStatus =
+        targetStatus == 'reopened'
+            ? 'resolved'
+            : 'pending';
+
+        final orders = await _supabase
+            .from('work_orders')
+            .select('status')
+            .eq('report_id', report.reportId);
+
+        final hasBlockingOrder =
+        targetStatus == 'reopened'
+            ? orders.any((order) =>
+        order['status'] != 'closed' &&
+            order['status'] != 'cancelled')
+            : orders.isNotEmpty;
+
+        Map<String, dynamic>? updated;
+
+        if (remote['current_status'] == expectedStatus &&
+            !hasBlockingOrder &&
+            ['pending', 'cancelled', 'reopened']
+                .contains(targetStatus)) {
+          final payload = <String, dynamic>{};
+
+          if (targetStatus == 'pending') {
+            payload.addAll({
               'location_id': report.locationId,
               'asset_id': report.assetId,
               'issue_category_id': report.issueCategoryId,
               'title': report.title,
               'description': report.description,
             });
-          }
+          } else {
+            payload['current_status'] = targetStatus;
 
-          await _supabase
-              .from('maintenance_reports')
-              .update(updatePayload)
-              .eq('report_id', report.reportId);
-
-          final historyRows = await db.query(
-            'cached_report_history',
-            where: 'user_id = ? AND report_id = ?',
-            whereArgs: [reporterId, report.reportId],
-            orderBy: 'changed_at ASC',
-          );
-          final localHistory =
-          historyRows.map(ReportStatusHistoryItem.fromMap).toList();
-
-          for (final entry in localHistory) {
-            if (entry.newStatus == 'cancelled' ||
-                entry.newStatus == 'reopened') {
-              await _supabase
-                  .from('report_status_history')
-                  .upsert(entry.toMap(), ignoreDuplicates: true);
+            if (targetStatus == 'reopened') {
+              payload['resolved_at'] = null;
             }
           }
 
+          updated = await _supabase
+              .from('maintenance_reports')
+              .update(payload)
+              .eq('report_id', report.reportId)
+              .eq('reporter_id', reporterId)
+              .eq('current_status', expectedStatus)
+              .select()
+              .maybeSingle();
+        }
+
+        if (updated == null) {
+          final latest = await _supabase
+              .from('maintenance_reports')
+              .select()
+              .eq('report_id', report.reportId)
+              .eq('reporter_id', reporterId)
+              .single();
+
+          final remoteHistory = await _supabase
+              .from('report_status_history')
+              .select()
+              .eq('report_id', report.reportId);
+
+          final latestReport =
+          MaintenanceReport.fromMap(latest);
+
+          await db.transaction((txn) async {
+            await txn.insert(
+              'cached_reports',
+              {
+                ...latestReport.toSqliteMap(),
+                'user_id': reporterId,
+              },
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+
+            await txn.delete(
+              'cached_report_history',
+              where: 'user_id = ? AND report_id = ?',
+              whereArgs: [reporterId, report.reportId],
+            );
+
+            for (final entry in remoteHistory) {
+              final history =
+              ReportStatusHistoryItem.fromMap(entry);
+
+              await txn.insert(
+                'cached_report_history',
+                {...history.toMap(), 'user_id': reporterId},
+                conflictAlgorithm: ConflictAlgorithm.replace,
+              );
+            }
+          });
+
+          onConflict?.call(
+            report.reportId,
+            '${report.reportCode}: Local changes rejected '
+                'because the report has changed remotely.',
+          );
+
+          continue;
+        }
+
+        if (targetStatus != 'pending') {
           await db.update(
             'cached_reports',
-            {'sync_status': 'synced'},
+            {'sync_status': 'pending_history'},
             where: 'user_id = ? AND report_id = ?',
             whereArgs: [reporterId, report.reportId],
           );
+          await _pushQueuedStatusHistory(
+            db,
+            report,
+            reporterId,
+          );
         }
+        final syncedReport = MaintenanceReport.fromMap(updated);
+        await db.insert(
+          'cached_reports',
+          {
+            ...syncedReport.toSqliteMap(),
+            'user_id': reporterId,
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
       } catch (_) {
-        // Keep unsynced status and retry on the next sync cycle.
+        // Preserve queued changes for the next sync attempt.
       }
     }
   }
@@ -531,41 +666,29 @@ class ReportingRepository {
     final db = await LocalDatabase().database;
 
     // 1. Update local SQLite state and audit log first.
-    await db.update(
-      'cached_reports',
-      {
-        'current_status': targetStatus,
-        'sync_status': 'pending_update',
-      },
-      where: 'user_id = ? AND report_id = ?',
-      whereArgs: [userId, report.reportId],
-    );
-    await db.insert(
-      'cached_report_history',
-      {...historyItem.toMap(), 'user_id': userId},
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
-
-    // 2. Attempt immediate synchronization with Supabase.
-    try {
-      await _supabase
-          .from('maintenance_reports')
-          .update({'current_status': targetStatus})
-          .eq('report_id', report.reportId);
-
-      await _supabase
-          .from('report_status_history')
-          .insert(historyItem.toMap());
-
-      await db.update(
+    await db.transaction((txn) async {
+      await txn.update(
         'cached_reports',
-        {'sync_status': 'synced'},
+        {
+          'current_status': targetStatus,
+
+          if (targetStatus == 'reopened')
+            'resolved_at': null,
+
+          'sync_status': report.syncStatus == 'pending_create'
+              ? 'pending_create'
+              : 'pending_update',
+        },
         where: 'user_id = ? AND report_id = ?',
         whereArgs: [userId, report.reportId],
       );
-    } catch (_) {
-      // Remain queued as 'pending_update' for automatic retry later.
-    }
+      await txn.insert(
+        'cached_report_history',
+        {...historyItem.toMap(), 'user_id': userId},
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    });
+
   }
 
   // Fetch reporter-facing status timeline for a specific report.
@@ -575,6 +698,25 @@ class ReportingRepository {
       }) async {
     final uid = _resolveUserId(userId);
     final db = await LocalDatabase().database;
+
+    final pending = await db.query(
+      'cached_reports',
+      columns: ['sync_status'],
+      where: 'user_id = ? AND report_id = ? '
+          'AND sync_status != ?',
+      whereArgs: [uid, reportId, 'synced'],
+    );
+
+    if (pending.isNotEmpty) {
+      final rows = await db.query(
+        'cached_report_history',
+        where: 'user_id = ? AND report_id = ?',
+        whereArgs: [uid, reportId],
+        orderBy: 'changed_at ASC',
+      );
+
+      return rows.map(ReportStatusHistoryItem.fromMap).toList();
+    }
 
     try {
       final remoteRaw = await _supabase
@@ -743,15 +885,13 @@ class ReportingRepository {
       final relevantItems = allItems.where((a) {
         final type = a.targetType.toLowerCase();
         final target = (a.targetId ?? '').toLowerCase();
-        if (type == 'all' || type.isEmpty) return true;
-        if (type == 'role') {
-          return target.isEmpty || target == 'reporter';
-        }
+        if (type == 'all') return true;
         if (type == 'campus') {
-          if (userCampusId == null || userCampusId.isEmpty) return true;
-          return target.isEmpty || target == userCampusId.toLowerCase();
+          return userCampusId != null &&
+              userCampusId.isNotEmpty &&
+              target == userCampusId.toLowerCase();
         }
-        return true;
+        return false;
       }).toList();
 
       await db.transaction((txn) async {
@@ -792,7 +932,7 @@ class ReportingRepository {
       final remoteRaw = await _supabase
           .from('maintenance_events')
           .select()
-          .order('start_at', ascending: true);
+          .order('start_at', ascending: false);
 
       final items = (remoteRaw as List)
           .map(
@@ -821,7 +961,7 @@ class ReportingRepository {
         'cached_maintenance_events',
         where: 'user_id = ?',
         whereArgs: [userId],
-        orderBy: 'start_at ASC',
+        orderBy: 'start_at DESC',
       );
       return rows.map(MaintenanceEventItem.fromMap).toList();
     }

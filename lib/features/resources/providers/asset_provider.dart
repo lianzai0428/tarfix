@@ -4,6 +4,7 @@ import '../models/asset_category.dart';
 import '../models/location.dart';
 import '../repositories/asset_repository.dart';
 import '../repositories/location_repository.dart';
+import '../models/campus.dart';
 
 /// State for the asset list, filters and asset actions.
 class AssetProvider extends ChangeNotifier {
@@ -19,6 +20,8 @@ class AssetProvider extends ChangeNotifier {
   List<Asset> _assets = [];
   List<AssetCategory> categories = [];
   List<Location> locations = [];
+  List<Location> _allLocations = [];
+  List<Campus> _campuses = [];
   String searchText = '';
   String? categoryFilter; // asset_category_id, null = all
   bool isLoading = false;
@@ -38,7 +41,11 @@ class AssetProvider extends ChangeNotifier {
       categories.where((c) => c.id == id).firstOrNull?.name ?? 'Unknown';
 
   String locationName(String id) =>
-      locations.where((l) => l.id == id).firstOrNull?.name ?? 'Unknown';
+      LocationRepository.locationPath(
+        id,
+        _allLocations,
+        _campuses,
+      );
 
   Asset? byId(String id) => _assets.where((a) => a.id == id).firstOrNull;
 
@@ -49,9 +56,16 @@ class AssetProvider extends ChangeNotifier {
     try {
       categories = await _repository.getCategories();
       try {
-        locations = await _locationRepository.getAllLocations();
+        _allLocations = await _locationRepository.getAllLocations();
+        locations = _allLocations.where((l) => l.status == 'active').toList();
       } catch (_) {
-        locations = []; // the form's location picker will be empty; the list still loads
+        _allLocations = [];
+        locations = [];
+      }
+      try {
+        _campuses = await _locationRepository.getCampuses();
+      } catch (_) {
+        _campuses = [];
       }
       _assets = await _repository.getAssets();
     } catch (e) {
@@ -107,5 +121,41 @@ class AssetProvider extends ChangeNotifier {
     }
     await load();
     return true;
+  }
+
+
+  //M3: extra integration features:
+
+  Future<List<Map<String, dynamic>>> getMaintenanceHistory(
+      String assetId,
+      ) {
+    return _repository.getMaintenanceHistory(assetId);
+  }
+
+  Future<List<Map<String, dynamic>>> getReferenceItems(
+      String table,
+      ) {
+    return _repository.getReferenceItems(table);
+  }
+
+  Future<void> saveReferenceItem(
+      String table,
+      String idColumn,
+      String? id,
+      Map<String, dynamic> data,
+      ) {
+    return _repository.saveReferenceItem(
+      table, idColumn, id, data,
+    );
+  }
+
+  Future<void> deleteReferenceItem(
+      String table,
+      String idColumn,
+      String id,
+      ) {
+    return _repository.deleteReferenceItem(
+      table, idColumn, id,
+    );
   }
 }

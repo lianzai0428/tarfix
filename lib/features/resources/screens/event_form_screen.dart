@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tarfix/features/resources/models/maintenance_event.dart';
 import 'package:tarfix/features/resources/providers/event_provider.dart';
+import '../../reporting/widgets/reporting_ui.dart';
 
-const _navy = Color(0xFF1B3A6B);
-const _background = Color(0xFFF4F6FA);
+
 
 /// Create a maintenance event. The end must not be earlier than the start.
 class EventFormScreen extends StatefulWidget {
@@ -82,14 +82,15 @@ class _EventFormScreenState extends State<EventFormScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<EventProvider>();
+    final validLocationId =
+    provider.locations.where((l) => l.id == _locationId).length == 1
+        ? _locationId
+        : null;
     final fmt = DateFormat('d MMM yyyy, h:mm a');
 
     return Scaffold(
-      backgroundColor: _background,
       appBar: AppBar(
         title: const Text('Create Event'),
-        backgroundColor: _navy,
-        foregroundColor: Colors.white,
       ),
       body: Form(
         key: _formKey,
@@ -115,13 +116,18 @@ class _EventFormScreenState extends State<EventFormScreen> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
-              initialValue: _locationId,
+              key: ValueKey(validLocationId),
+              initialValue: validLocationId,
               isExpanded: true,
+              isDense: false,
+              itemHeight: null,
               decoration: const InputDecoration(labelText: 'Location'),
               items: [
                 for (final l in provider.locations)
                   DropdownMenuItem(
-                      value: l.id, child: Text('${l.name} (${l.type})')),
+                    value: l.id,
+                    child: Text(provider.locationName(l.id)),
+                  ),
               ],
               onChanged: (v) => setState(() => _locationId = v),
               validator: (v) => v == null ? 'Choose a location' : null,
@@ -134,7 +140,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
               trailing: const Icon(Icons.event),
               onTap: () async {
                 final picked = await _pick(_start);
-                if (picked == null) return;
+                if (picked == null || !mounted) return;
                 setState(() {
                   _start = picked;
                   if (_end.isBefore(_start)) {
@@ -150,23 +156,21 @@ class _EventFormScreenState extends State<EventFormScreen> {
               trailing: const Icon(Icons.event_available),
               onTap: () async {
                 final picked = await _pick(_end);
-                if (picked != null) setState(() => _end = picked);
+                if (picked == null || !mounted) return;
+                setState(() => _end = picked);
               },
             ),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: _saving ? null : () => _save(provider),
               style: FilledButton.styleFrom(
-                backgroundColor: _navy,
                 minimumSize: const Size.fromHeight(48),
               ),
-              child: _saving
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Create event'),
+              child: ReportingUi.buttonContent(
+                loading: _saving,
+                label: 'Create event',
+                loadingLabel: 'Creating...',
+              ),
             ),
           ],
         ),

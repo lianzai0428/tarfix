@@ -1,71 +1,136 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:tarfix/features/reporting/providers/reporting_provider.dart';
-import 'core/auth/auth_provider.dart';
+
 import 'core/database/supabase_config.dart';
+import 'core/auth/auth_provider.dart';
 import 'core/navigation/auth_gate.dart';
 
-/*void main() {
-  runApp(const MyApp());
-}*/
+import 'core/providers/announcement_provider.dart';
+import 'core/providers/notification_provider.dart';
+
+import 'features/reporting/providers/reporting_provider.dart';
+
+import 'features/operations/providers/work_order_provider.dart';
+import 'features/operations/providers/technician_provider.dart';
+import 'features/operations/providers/report_lifecycle_provider.dart';
+
+import 'features/reporting/widgets/reporting_ui.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await ReportingAccessibility.instance.load();
   await SupabaseConfig.initialize();
+
   runApp(const MyApp());
 }
-// example: To retrieve the currently authenticated user's ID:
-// final userId = SupabaseConfig.client.auth.currentUser?.id;
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
-  // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
-    return MultiProvider(
-      providers: [
-        ChangeNotifierProvider(
-          create: (_) => AuthProvider()..restoreSession(),
-        ),
-        ChangeNotifierProvider(
-          create: (_) => ReportingProvider(),
-        ),
-      ],
-      child: MaterialApp(
-        title: 'TARFix',
-        theme: ThemeData(
-          colorScheme: .fromSeed(seedColor: Colors.deepPurple),
-        ),
-        home: const AuthGate(),
-      ),
-    );
-  }
-}
+    return ChangeNotifierProvider(
+      create: (_) => AuthProvider()..restoreSession(),
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
+      child: Consumer<AuthProvider>(
+        builder: (context, auth, child) {
+          final profile = auth.profile;
 
-  final String title;
+          final app = ListenableBuilder(
+            listenable: ReportingAccessibility.instance,
 
-  @override
-  State<MyHomePage> createState() => _MyHomePageState();
-}
+            builder: (context, _) {
+              final prefs = ReportingAccessibility.instance;
 
-class _MyHomePageState extends State<MyHomePage> {
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        title: Text(widget.title),
-        actions: [],
-      ),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: .center,
-          children: [],
-        ),
+              return MaterialApp(
+                title: 'TARFix',
+                debugShowCheckedModeBanner: false,
+
+                theme: prefs.buildThemeData(),
+
+                builder: (context, child) {
+                  final media = MediaQuery.of(context);
+
+                  return MediaQuery(
+                    data: media.copyWith(
+                      textScaler: TextScaler.linear(
+                        prefs.textScale,
+                      ),
+                      highContrast: prefs.highContrast,
+                    ),
+                    child: child ?? const SizedBox.shrink(),
+                  );
+                },
+
+                home: const AuthGate(),
+              );
+            },
+          );
+
+          if (profile == null) {
+            return app;
+          }
+
+          // Keep the remaining role-specific
+          // MultiProvider blocks unchanged.
+
+          if (profile.isReporter) {
+            return MultiProvider(
+              key: ValueKey(profile.userId),
+
+              providers: [
+                ChangeNotifierProvider(
+                  create: (_) => ReportingProvider(),
+                ),
+              ],
+
+              child: app,
+            );
+          }
+
+          if (profile.isAdmin || profile.isTechnician) {
+            return MultiProvider(
+              key: ValueKey(
+                '${profile.userId}:${profile.appRole}',
+              ),
+
+              providers: [
+                ChangeNotifierProvider(
+                  create: (_) => WorkOrderProvider(
+                    isTechnician: profile.isTechnician,
+                  )..loadWorkOrders(),
+                ),
+
+                if (profile.isAdmin)
+                  ChangeNotifierProvider(
+                    create: (_) => TechnicianProvider()
+                      ..loadTechnicians(),
+                  ),
+
+                if (profile.isAdmin)
+                  ChangeNotifierProvider(
+                    create: (_) => ReportLifecycleProvider()
+                      ..loadReports(),
+                  ),
+
+                ChangeNotifierProvider(
+                  create: (_) => AnnouncementProvider(
+                    isAdmin: profile.isAdmin,
+                  )..loadAnnouncements(),
+                ),
+
+                ChangeNotifierProvider(
+                  create: (_) => NotificationProvider()
+                    ..loadNotifications(),
+                ),
+              ],
+
+              child: app,
+            );
+          }
+
+          return app;
+        },
       ),
     );
   }

@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'auth_repository.dart';
 import 'user_profile.dart';
 
+import '../../features/resources/models/campus.dart';
+
 // Shared authentication state provider accessible across all modules.
 class AuthProvider extends ChangeNotifier {
   final AuthRepository _repository = AuthRepository();
@@ -116,4 +118,9 @@ class AuthProvider extends ChangeNotifier {
     _isLoading = value;
     notifyListeners();
   }
+
+  Future<List<Campus>> getActiveCampuses() {
+    return _repository.getActiveCampuses();
+  }
+
 }

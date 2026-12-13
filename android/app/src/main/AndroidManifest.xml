@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.INTERNET" />   <!-- enable access internet -->
 
     <application
-        android:label="tarfix"
+        android:label="TARFix"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

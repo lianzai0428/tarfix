@@ -3,12 +3,14 @@ import 'package:uuid/uuid.dart';
 import 'package:tarfix/features/reporting/models/reporting_models.dart';
 import 'package:tarfix/features/reporting/repositories/reporting_repository.dart';
 import 'package:tarfix/features/reporting/widgets/reporting_ui.dart';
+import 'package:tarfix/features/resources/repositories/location_repository.dart';
 
 // Helper container holding resolved Building -> Floor -> Room IDs for a location.
 class ResolvedLocationHierarchy {
   final String? buildingId;
   final String? floorId;
   final String? roomId;
+
 
   const ResolvedLocationHierarchy({
     this.buildingId,
@@ -21,6 +23,39 @@ class ResolvedLocationHierarchy {
 class ReportingProvider extends ChangeNotifier {
   final ReportingRepository _repository;
   final Uuid _uuid;
+
+  bool _disposed = false;
+
+  Future<void> refreshRealtime(String userId) async {
+    if (_disposed || _isLoading || _isSubmitting) return;
+
+    _isLoading = true;
+
+    try {
+      _reports = await _repository.syncAndGetReports(
+        userId,
+        pushPending: false,
+      );
+
+      _notifications =
+      await _repository.syncAndGetNotifications(userId);
+
+      _announcements =
+      await _repository.syncAndGetAnnouncements(userId);
+
+      _maintenanceEvents =
+      await _repository.syncAndGetMaintenanceEvents(userId);
+
+    } catch (e) {
+      _errorMessage = 'Realtime refresh failed: $e';
+    } finally {
+      _isLoading = false;
+
+      if (!_disposed) {
+        notifyListeners();
+      }
+    }
+  }
 
   ReportingProvider({
     ReportingRepository? repository,
@@ -36,6 +71,7 @@ class ReportingProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     ReportingAccessibility.instance.removeListener(_onAccessibilityChanged);
     super.dispose();
   }
@@ -50,6 +86,7 @@ class ReportingProvider extends ChangeNotifier {
   List<NotificationItem> _notifications = [];
   List<AnnouncementItem> _announcements = [];
   List<MaintenanceEventItem> _maintenanceEvents = [];
+  Map<String, String> _campusNames = {};
 
   final Map<String, bool> _workOrderLockCache = {};
   bool _isCheckingWorkOrder = false;
@@ -74,7 +111,9 @@ class ReportingProvider extends ChangeNotifier {
   e.status.toLowerCase() == 'ongoing' ||
       e.status.toLowerCase() == 'scheduled')
       .toList();
-
+  String campusName(String campusId) {
+    return _campusNames[campusId] ?? 'Campus $campusId';
+  }
   bool get isLoading => _isLoading;
   bool get isSubmitting => _isSubmitting;
   bool get isCheckingWorkOrder => _isCheckingWorkOrder;
@@ -90,6 +129,18 @@ class ReportingProvider extends ChangeNotifier {
 
   bool hasWorkOrderLock(String reportId) =>
       _workOrderLockCache[reportId] ?? false;
+
+  Future<void> _loadCampusNames() async {
+    try {
+      final campuses = await LocationRepository().getCampuses();
+
+      _campusNames = {
+        for (final c in campuses) c.id: c.name,
+      };
+    } catch (_) {
+      // Retain existing campus names if loading fails.
+    }
+  }
 
   void clearError() {
     _errorMessage = null;
@@ -107,8 +158,14 @@ class ReportingProvider extends ChangeNotifier {
       await _repository.syncLookupData(userId: reporterId);
       _categories = await _repository.getIssueCategories(userId: reporterId);
       _locations = await _repository.getActiveLocations(userId: reporterId);
+      await _loadCampusNames();
       _allAssets = await _repository.getAllActiveAssets(userId: reporterId);
-      _reports = await _repository.syncAndGetReports(reporterId);
+      _reports = await _repository.syncAndGetReports(
+        reporterId,
+        onConflict: (reportId, message) {
+          _errorMessage = message;
+        },
+      );
       _drafts = await _repository.getDrafts(reporterId);
       _notifications = await _repository.syncAndGetNotifications(reporterId);
       _announcements = await _repository.syncAndGetAnnouncements(reporterId);
@@ -132,8 +189,14 @@ class ReportingProvider extends ChangeNotifier {
       await _repository.syncLookupData(userId: reporterId);
       _categories = await _repository.getIssueCategories(userId: reporterId);
       _locations = await _repository.getActiveLocations(userId: reporterId);
+      await _loadCampusNames();
       _allAssets = await _repository.getAllActiveAssets(userId: reporterId);
-      _reports = await _repository.syncAndGetReports(reporterId);
+      _reports = await _repository.syncAndGetReports(
+        reporterId,
+        onConflict: (reportId, message) {
+          _errorMessage = message;
+        },
+      );
       _drafts = await _repository.getDrafts(reporterId);
       _notifications = await _repository.syncAndGetNotifications(reporterId);
       _announcements = await _repository.syncAndGetAnnouncements(reporterId);
@@ -356,7 +419,10 @@ class ReportingProvider extends ChangeNotifier {
       }
 
       _reports = await _repository.syncAndGetReports(reporterId);
-      return created;
+      return _reports.firstWhere(
+            (r) => r.reportId == created.reportId,
+        orElse: () => created,
+      );
     } catch (e) {
       _errorMessage = 'Failed to submit report: $e';
       return null;
@@ -391,8 +457,25 @@ class ReportingProvider extends ChangeNotifier {
         description: description,
       );
 
-      _reports = await _repository.syncAndGetReports(userId);
-      return updated;
+      bool rejected = false;
+
+      _reports = await _repository.syncAndGetReports(
+        userId,
+        onConflict: (reportId, message) {
+          _errorMessage = message;
+
+          if (reportId == existingReport.reportId) {
+            rejected = true;
+          }
+        },
+      );
+
+      if (rejected) return null;
+
+      return _reports.firstWhere(
+            (r) => r.reportId == updated.reportId,
+        orElse: () => updated,
+      );
     } catch (e) {
       _errorMessage = e.toString().replaceFirst('Bad state: ', '');
       return null;
@@ -445,12 +528,22 @@ class ReportingProvider extends ChangeNotifier {
         userId: userId,
         note: reason,
       );
-      _reports = await _repository.syncAndGetReports(userId);
+      bool rejected = false;
+      _reports = await _repository.syncAndGetReports(
+        userId,
+        onConflict: (reportId, message) {
+          _errorMessage = message;
+
+          if (reportId == report.reportId) {
+            rejected = true;
+          }
+        },
+      );
       _reportHistory = await _repository.getReportStatusHistory(
         report.reportId,
         userId: userId,
       );
-      return true;
+      return !rejected;
     } catch (e) {
       _errorMessage = e.toString().replaceFirst('Bad state: ', '');
       return false;

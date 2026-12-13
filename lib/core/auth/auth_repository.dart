@@ -2,6 +2,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../database/supabase_config.dart';
 import 'user_profile.dart';
 
+import '../../features/resources/models/campus.dart';
+
 // Repository handling Supabase Auth and user_profiles database operations.
 class AuthRepository {
   final SupabaseClient _supabase = SupabaseConfig.client;
@@ -78,5 +80,15 @@ class AuthRepository {
   // Sign out the current user.
   Future<void> signOut() async {
     await _supabase.auth.signOut();
+  }
+
+  Future<List<Campus>> getActiveCampuses() async {
+    final rows = await _supabase
+        .from('campuses')
+        .select()
+        .eq('status', 'active')
+        .order('campus_name', ascending: true);
+
+    return rows.map(Campus.fromJson).toList();
   }
 }

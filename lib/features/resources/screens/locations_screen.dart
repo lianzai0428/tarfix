@@ -2,9 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tarfix/features/resources/models/location.dart';
 import 'package:tarfix/features/resources/providers/location_provider.dart';
+import '../../reporting/widgets/reporting_ui.dart';
 
-const _navy = Color(0xFF1B3A6B);
-const _background = Color(0xFFF4F6FA);
 
 /// Admin screen: browse Campus > Building > Floor > Room, add, rename, (de)activate.
 /// Creates its own [LocationProvider] unless one is passed in (used by the preview).
@@ -45,11 +44,8 @@ class _LocationsView extends StatelessWidget {
         if (!didPop) provider.goUp();
       },
       child: Scaffold(
-        backgroundColor: _background,
         appBar: AppBar(
           title: const Text('Locations'),
-          backgroundColor: _navy,
-          foregroundColor: Colors.white,
         ),
         floatingActionButton: childType == null
             ? null
@@ -60,8 +56,6 @@ class _LocationsView extends StatelessWidget {
                   confirm: 'Add',
                   onSubmit: provider.add,
                 ),
-                backgroundColor: _navy,
-                foregroundColor: Colors.white,
                 icon: const Icon(Icons.add),
                 label: const Text('Add Location'),
               ),
@@ -118,9 +112,9 @@ class _LocationsView extends StatelessWidget {
               onTap: () {
                 while (provider.goUp()) {}
               },
-              child: const Text('Campus',
+              child: Text('Campus',
                   style: TextStyle(
-                      color: _navy,
+                      color: ReportingTheme.primary,
                       fontWeight: FontWeight.w600,
                       decoration: TextDecoration.underline)),
             ),
@@ -134,8 +128,8 @@ class _LocationsView extends StatelessWidget {
               child: InkWell(
                 onTap: () => provider.open(l),
                 child: Text(l.name,
-                    style: const TextStyle(
-                        color: _navy, fontWeight: FontWeight.w600)),
+                    style: TextStyle(
+                        color: ReportingTheme.primary, fontWeight: FontWeight.w600)),
               ),
             ),
           ],
@@ -156,7 +150,7 @@ class _LocationsView extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(provider.error!, textAlign: TextAlign.center),
+              ReportingUi.errorBanner(context, provider.error!),
               const SizedBox(height: 12),
               FilledButton(onPressed: provider.refresh, child: const Text('Retry')),
             ],
@@ -167,14 +161,20 @@ class _LocationsView extends StatelessWidget {
     return RefreshIndicator(
       onRefresh: provider.refresh,
       child: children.isEmpty
-          ? ListView(children: [
-              const SizedBox(height: 120),
-              Center(
-                child: Text(provider.childType == null
-                    ? 'Rooms have no sub-locations'
-                    : 'Nothing here yet'),
-              ),
-            ])
+          ? ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                ReportingUi.emptyState(
+                  icon: Icons.location_on_outlined,
+                  title: provider.childType == null
+                      ? 'No sub-locations'
+                      : 'No locations yet',
+                  subtitle: provider.childType == null
+                      ? 'Rooms have no sub-locations.'
+                      : 'Add a location to get started.',
+                ),
+              ],
+            )
           : ListView.builder(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
               itemCount: children.length,
@@ -186,13 +186,18 @@ class _LocationsView extends StatelessWidget {
   Widget _tile(BuildContext context, LocationProvider provider, Location l) {
     final inactive = l.status == 'inactive';
     return Card(
-      color: Colors.white,
+      color: Theme.of(context).cardColor,
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ListTile(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        leading: Icon(_icon(l.type), color: inactive ? Colors.grey : _navy),
+        leading: Icon(
+          _icon(l.type),
+          color: inactive
+              ? ReportingTheme.textSecondary
+              : ReportingTheme.primary,
+        ),
         title: Text(l.name,
             style: TextStyle(
                 fontWeight: FontWeight.w600,
@@ -229,38 +234,48 @@ class _LocationsView extends StatelessWidget {
   }
 
   Future<void> _showNameDialog(
-    BuildContext context, {
-    required String title,
-    required String confirm,
-    required Future<bool> Function(String name) onSubmit,
-    String initial = '',
+      BuildContext context, {
+        required String title,
+        required String confirm,
+        required Future<bool> Function(String name) onSubmit,
+        String initial = '',
   }) async {
-    final controller = TextEditingController(text: initial);
+    String name = initial;
     final provider = context.read<LocationProvider>();
+
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(title),
-        content: TextField(
-          controller: controller,
+        content: TextFormField(
+          initialValue: initial,
           autofocus: true,
-          decoration: const InputDecoration(labelText: 'Name'),
+          onChanged: (value) => name = value,
+          decoration: const InputDecoration(
+            labelText: 'Name',
+          ),
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
           TextButton(
             onPressed: () async {
-              final name = controller.text.trim();
-              if (name.isEmpty) return;
-              final ok = await onSubmit(name);
+              final trimmedName = name.trim();
+              if (trimmedName.isEmpty) return;
+              final ok = await onSubmit(trimmedName);
               if (!ctx.mounted) return;
               if (ok) {
                 Navigator.of(ctx).pop();
-              } else {
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    content: Text(provider.error ?? 'Could not save')));
+              } else if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      provider.error ?? 'Could not save',
+                    ),
+                  ),
+                );
               }
             },
             child: Text(confirm),
@@ -268,7 +283,6 @@ class _LocationsView extends StatelessWidget {
         ],
       ),
     );
-    controller.dispose();
   }
 
   IconData _icon(String type) {

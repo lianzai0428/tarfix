@@ -2,9 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tarfix/features/resources/models/asset.dart';
 import 'package:tarfix/features/resources/providers/asset_provider.dart';
+import '../../reporting/widgets/reporting_ui.dart';
 
-const _navy = Color(0xFF1B3A6B);
-const _background = Color(0xFFF4F6FA);
 
 /// Add a new asset, or edit an existing one when [asset] is given.
 /// The asset code is fixed after creation.
@@ -86,12 +85,27 @@ class _AssetFormScreenState extends State<AssetFormScreen> {
   Widget build(BuildContext context) {
     final provider = context.watch<AssetProvider>();
 
+    final categoryItems = {
+      for (final c in provider.categories) c.id: c,
+    };
+
+    final locationItems = {
+      for (final l in provider.locations) l.id: l,
+    };
+
+    final validCategoryId =
+    categoryItems.containsKey(_categoryId)
+        ? _categoryId
+        : null;
+
+    final validLocationId =
+    locationItems.containsKey(_locationId)
+        ? _locationId
+        : null;
+
     return Scaffold(
-      backgroundColor: _background,
       appBar: AppBar(
         title: Text(_isEdit ? 'Edit Asset' : 'Add Asset'),
-        backgroundColor: _navy,
-        foregroundColor: Colors.white,
       ),
       body: Form(
         key: _formKey,
@@ -117,27 +131,36 @@ class _AssetFormScreenState extends State<AssetFormScreen> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
-              initialValue: _categoryId,
-              decoration: const InputDecoration(labelText: 'Category'),
+              key: ValueKey('category_$validCategoryId'),
+              initialValue: validCategoryId,
+              decoration: const InputDecoration(labelText: 'Category',),
               items: [
-                for (final c in provider.categories)
-                  DropdownMenuItem(value: c.id, child: Text(c.name)),
+                for (final c in categoryItems.values)
+                  DropdownMenuItem(value: c.id, child: Text(c.name),),
               ],
               onChanged: (v) => setState(() => _categoryId = v),
-              validator: (v) => v == null ? 'Choose a category' : null,
+              validator: (v) =>
+                v == null || !categoryItems.containsKey(v)
+                    ? 'Choose a category'
+                    : null,
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
-              initialValue: _locationId,
+              key: ValueKey('location_$validLocationId'),
+              initialValue: validLocationId,
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Location'),
+              isDense: false,
+              itemHeight: null,
+              decoration: const InputDecoration(labelText: 'Location',),
               items: [
-                for (final l in provider.locations)
-                  DropdownMenuItem(
-                      value: l.id, child: Text('${l.name} (${l.type})')),
+                for (final l in locationItems.values)
+                  DropdownMenuItem(value: l.id, child: Text(provider.locationName(l.id)),),
               ],
               onChanged: (v) => setState(() => _locationId = v),
-              validator: (v) => v == null ? 'Choose a location' : null,
+              validator: (v) =>
+                v == null || !locationItems.containsKey(v)
+                    ? 'Choose a location'
+                    : null,
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
@@ -167,16 +190,13 @@ class _AssetFormScreenState extends State<AssetFormScreen> {
             FilledButton(
               onPressed: _saving ? null : () => _save(provider),
               style: FilledButton.styleFrom(
-                backgroundColor: _navy,
                 minimumSize: const Size.fromHeight(48),
               ),
-              child: _saving
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(_isEdit ? 'Save changes' : 'Add asset'),
+              child: ReportingUi.buttonContent(
+                loading: _saving,
+                label: _isEdit ? 'Save changes' : 'Add asset',
+                loadingLabel: 'Saving...',
+              ),
             ),
           ],
         ),

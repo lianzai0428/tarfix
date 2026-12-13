@@ -3,6 +3,7 @@ import '../models/location.dart';
 import '../models/maintenance_event.dart';
 import '../repositories/event_repository.dart';
 import '../repositories/location_repository.dart';
+import '../models/campus.dart';
 
 /// State for the maintenance event list and actions.
 class EventProvider extends ChangeNotifier {
@@ -16,6 +17,8 @@ class EventProvider extends ChangeNotifier {
         _locationRepository = locationRepository ?? LocationRepository();
 
   List<Location> locations = [];
+  List<Location> _allLocations = [];
+  List<Campus> _campuses = [];
 
   List<MaintenanceEvent> _events = [];
   String? statusFilter; // scheduled | ongoing | ended | cancelled, null = all
@@ -29,7 +32,11 @@ class EventProvider extends ChangeNotifier {
       : _events.where((e) => e.effectiveStatus() == statusFilter).toList();
 
   String locationName(String id) =>
-      locations.where((l) => l.id == id).firstOrNull?.name ?? 'Unknown';
+      LocationRepository.locationPath(
+        id,
+        _allLocations,
+        _campuses,
+      );
 
   /// Work orders linked to an event (read-only), e.g. [{work_order_code, status}].
   Future<List<Map<String, dynamic>>> workOrdersFor(String eventId) =>
@@ -51,9 +58,16 @@ class EventProvider extends ChangeNotifier {
     notifyListeners();
     try {
       try {
-        locations = await _locationRepository.getAllLocations();
+        _allLocations = await _locationRepository.getAllLocations();
+        locations = _allLocations.where((l) => l.status == 'active').toList();
       } catch (_) {
+        _allLocations = [];
         locations = [];
+      }
+      try {
+        _campuses = await _locationRepository.getCampuses();
+      } catch (_) {
+        _campuses = [];
       }
       _events = await _repository.getEvents();
     } catch (e) {
