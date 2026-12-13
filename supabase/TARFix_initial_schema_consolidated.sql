@@ -1,10 +1,8 @@
--- TARFix: Phase 1, initial schema (15 application tables).
--- Apply ONCE to a new Supabase project, via a migration deployment.
--- All client access is intentionally blocked until authorization policies
--- and authorized transactional operations are implemented in later migrations.
--- This is a proposed schema; review shared naming with the team first.
-
--- can convert the check .. in ('text',...) into enum values instead for status
+-- TARFix: Consolidated initial schema (15 application tables).
+-- Fresh Supabase project only; not an upgrade for an existing database.
+-- Includes structural changes from technician reassignment and source lifecycle.
+-- Access policies, Storage, Realtime and cancellation triggers are separate.
+-- Secure starting point: client access is blocked until configured.
 
 begin;
 
@@ -121,12 +119,12 @@ create table public.maintenance_events (
     check (end_at >= start_at)
 );
 
--- 10. Work orders (M3): exactly one source, one job per source.
+-- 10. Work orders (M3): exactly one source, at most one active job per source.
 create table public.work_orders (
     work_order_id uuid primary key default gen_random_uuid(),
     work_order_code text not null unique,
-    report_id uuid unique references public.maintenance_reports(report_id),
-    event_id uuid unique references public.maintenance_events(event_id),
+    report_id uuid references public.maintenance_reports(report_id),
+    event_id uuid references public.maintenance_events(event_id),
     instructions text not null,
     priority text not null default 'normal' check (priority in ('normal','high')),
     technician_id uuid references public.technicians(technician_id),
@@ -172,7 +170,24 @@ create table public.work_order_history (
     changed_by uuid not null references public.user_profiles(user_id),
     note text,
     changed_at timestamptz not null default now(),
-    check (old_status is distinct from new_status)
+    old_technician_id uuid references public.technicians(technician_id),
+    new_technician_id uuid references public.technicians(technician_id),
+    constraint work_order_history_valid_change check (
+        (
+            old_status is distinct from new_status
+            and old_technician_id is null
+            and new_technician_id is null
+        )
+        or
+        (
+            old_technician_id is not null
+            and new_technician_id is not null
+            and old_technician_id <> new_technician_id
+            and old_status is not null
+            and old_status in ('assigned', 'in_progress')
+            and new_status = 'assigned'
+        )
+    )
 );
 
 -- 13. Reporter-facing status history (M3 writes; M1 displays)
@@ -235,10 +250,28 @@ create index report_history_report_idx on public.report_status_history(report_id
 create index announcements_target_idx on public.announcements(target_type, target_id, published_at);
 create index notifications_recipient_idx on public.notifications(user_id, is_read, created_at desc);
 
--- Secure starting point: no direct API access until the next migration.
+
+-- Allow multiple historical WorkOrders but only one active order per source.
+create unique index work_orders_one_active_report_idx
+on public.work_orders(report_id)
+where report_id is not null
+  and status in ('pending','assigned','in_progress','awaiting_verification');
+
+create unique index work_orders_one_active_event_idx
+on public.work_orders(event_id)
+where event_id is not null
+  and status in ('pending','assigned','in_progress','awaiting_verification');
+
+create index work_orders_report_history_idx
+on public.work_orders(report_id, created_at desc);
+
+create index work_orders_event_history_idx
+on public.work_orders(event_id, created_at desc);
+
+-- Secure starting point: no direct API access until access is configured.
 -- RLS is enabled on every application table, with no permissive policies.
 -- Do not disable RLS to make early tests pass; use SQL Editor for seeding,
--- then add least-privilege grants/policies and approved RPCs for app use.
+-- then add least-privilege grants and policies for app use.
 do $$
 declare
     t text;
@@ -255,9 +288,6 @@ begin
 end;
 $$;
 
--- Intentionally deferred: authentication provisioning, role/assignment policies,
--- transactional report/work-order transitions and notifications, immutable audit
--- enforcement, cancellation coordination, private storage and evidence policies,
--- location hierarchy validation, asset/location matching at submission,
--- planned-event time-derived status, and user-facing code generation.
+-- Separately configure application access, cancellation triggers, private Storage
+-- and Realtime. Application workflows remain in Dart.
 commit;
