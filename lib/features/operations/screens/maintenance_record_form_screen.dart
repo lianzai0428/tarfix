@@ -1,5 +1,5 @@
 import 'dart:io';
-
+import '../../reporting/widgets/reporting_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
@@ -210,21 +210,25 @@ class _MaintenanceRecordFormScreenState
             maxLines: 3,
             decoration: const InputDecoration(labelText: 'Findings'),
           ),
+          const SizedBox(height: 16),
           TextField(
             controller: _cause,
             enabled: !busy,
             decoration: const InputDecoration(labelText: 'Fault cause'),
           ),
+          const SizedBox(height: 16),
           TextField(
             controller: _action,
             enabled: !busy,
             maxLines: 3,
             decoration: const InputDecoration(labelText: 'Action taken'),
           ),
-          DropdownButton<MaintenanceOutcome>(
+          const SizedBox(height: 16),
+          DropdownButtonFormField<MaintenanceOutcome>(
+            key: ValueKey(_outcome),
             isExpanded: true,
-            hint: const Text('Select outcome'),
-            value: _outcome,
+            initialValue: _outcome,
+            decoration: const InputDecoration(labelText: 'Maintenance outcome',),
             items: [
               for (final outcome in MaintenanceOutcome.values)
                 DropdownMenuItem(
@@ -251,6 +255,7 @@ class _MaintenanceRecordFormScreenState
                   : () => setState(() => _photoPath = null),
               child: const Text('Remove photo'),
             ),
+          const SizedBox(height: 8),
           OutlinedButton(
             onPressed: busy ? null : () async {
               final success = await provider.saveDraft(
@@ -273,6 +278,7 @@ class _MaintenanceRecordFormScreenState
             },
             child: const Text('Save draft'),
           ),
+          const SizedBox(height: 8),
           if (provider.hasDraft)
             TextButton.icon(
               onPressed: busy ? null : _deleteDraft,
@@ -282,6 +288,7 @@ class _MaintenanceRecordFormScreenState
                 foregroundColor: Colors.red,
               ),
             ),
+          const SizedBox(height: 24),
           FilledButton(
             onPressed: busy ||
                 orders.isUsingCache ||
@@ -301,12 +308,16 @@ class _MaintenanceRecordFormScreenState
               }
               _submit();
             },
-            child: Text(busy ? 'Saving...' : 'Submit maintenance'),
+            child: ReportingUi.buttonContent(
+              loading: busy,
+              label: 'Submit maintenance',
+              loadingLabel: 'Saving...',
+            ),
           ),
           if (orders.isUsingCache)
             const Text('Offline: you can still save a draft.'),
           if (provider.error != null)
-            Text(provider.error!),
+            ReportingUi.errorBanner(context, provider.error!,),
         ],
       ),
     );

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/asset_provider.dart';
+import '../../reporting/widgets/reporting_ui.dart';
 
 class CategoryManagementScreen extends StatefulWidget {
   const CategoryManagementScreen({super.key});
@@ -205,14 +206,9 @@ class _CategoryManagementScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FA),
-
       appBar: AppBar(
         title: const Text('Category Management'),
-        backgroundColor: const Color(0xFF1B3A6B),
-        foregroundColor: Colors.white,
       ),
-
       floatingActionButton:
       FloatingActionButton.extended(
         onPressed: _busy ? null : () => _edit(),
@@ -267,15 +263,23 @@ class _CategoryManagementScreenState
                 }
                 if (snapshot.hasError) {
                   return Center(
-                    child: Text(
-                      snapshot.error.toString(),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: ReportingUi.errorBanner(
+                        context,
+                        snapshot.error.toString(),
+                      ),
                     ),
                   );
                 }
                 final items = snapshot.data ?? [];
                 if (items.isEmpty) {
-                  return const Center(
-                    child: Text('No records found'),
+                  return SingleChildScrollView(
+                    child: ReportingUi.emptyState(
+                      icon: Icons.category_outlined,
+                      title: 'No records found',
+                      subtitle: 'Tap Add to create a new record.',
+                    ),
                   );
                 }
                 return ListView.builder(

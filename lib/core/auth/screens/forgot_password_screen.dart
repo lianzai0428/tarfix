@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../auth_provider.dart';
+import '../../../features/reporting/widgets/reporting_ui.dart';
 
 // Screen for requesting a password reset email.
 class ForgotPasswordScreen extends StatefulWidget {
@@ -59,7 +60,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 keyboardType: TextInputType.emailAddress,
                 decoration: const InputDecoration(
                   labelText: 'Email',
-                  border: OutlineInputBorder(),
                 ),
                 validator: (v) =>
                 (v == null || !v.contains('@')) ? 'Enter a valid email' : null,
@@ -67,13 +67,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               const SizedBox(height: 24),
               ElevatedButton(
                 onPressed: isLoading ? null : _handleReset,
-                child: isLoading
-                    ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-                    : const Text('Send Reset Email'),
+                child: ReportingUi.buttonContent(
+                  loading: isLoading,
+                  label: 'Send Reset Email',
+                  loadingLabel: 'Sending...',
+                ),
               ),
             ],
           ),

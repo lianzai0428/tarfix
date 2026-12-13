@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-
+import '../../reporting/widgets/reporting_ui.dart';
 import '../../../core/enums/employment_type.dart';
 import '../models/technician.dart';
 import '../providers/technician_provider.dart';
@@ -203,9 +203,10 @@ class _TechnicianFormScreenState extends State<TechnicianFormScreen> {
                 ),
                 const SizedBox(height: 16),
                 const Text('Employment type'),
-                DropdownButton<EmploymentType>(
+                DropdownButtonFormField<EmploymentType>(
                   isExpanded: true,
-                  value: _employmentType,
+                  initialValue: _employmentType,
+                  decoration: const InputDecoration(labelText: 'Employment type',),
                   items: EmploymentType.values.map((type) {
                     return DropdownMenuItem(
                       value: type,
@@ -231,10 +232,11 @@ class _TechnicianFormScreenState extends State<TechnicianFormScreen> {
                         : null,
                   ),
                 const SizedBox(height: 16),
-                const Text('Campus affiliation'),
-                DropdownButton<String>(
+                DropdownButtonFormField<String>(
+                  key: ValueKey(selectedCampus),
                   isExpanded: true,
-                  value: selectedCampus ?? '',
+                  initialValue: selectedCampus ?? '',
+                  decoration: const InputDecoration(labelText: 'Campus affiliation',),
                   items: [
                     const DropdownMenuItem(
                       value: '',
@@ -257,12 +259,12 @@ class _TechnicianFormScreenState extends State<TechnicianFormScreen> {
                 FilledButton(
                   onPressed: _isSubmitting || provider.isSaving || provider.isLoading
                       ? null : () => _submit(selectedCampus),
-                  child: Text(
-                    _isSubmitting
-                        ? 'Saving...'
-                        : isEditing
-                          ? 'Save changes'
-                          : 'Register Technician',
+                  child: ReportingUi.buttonContent(
+                    loading: _isSubmitting,
+                    label: isEditing
+                        ? 'Save changes'
+                        : 'Register Technician',
+                    loadingLabel: 'Saving...',
                   ),
                 ),
               ],

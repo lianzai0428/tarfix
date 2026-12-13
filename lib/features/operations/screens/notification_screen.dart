@@ -9,7 +9,7 @@ import '../../../core/models/app_notification.dart';
 
 import '../providers/work_order_provider.dart';
 import '../providers/report_lifecycle_provider.dart';
-
+import '../../reporting/widgets/reporting_ui.dart';
 import 'work_order_details_screen.dart';
 import 'report_details_screen.dart';
 
@@ -123,7 +123,10 @@ class NotificationScreen extends StatelessWidget {
           ],
         ),
         if (provider.error != null)
-          Text(provider.error!),
+          ReportingUi.errorBanner(
+            context,
+            provider.error!,
+          ),
         if (provider.warning != null)
           Text(provider.warning!),
         Expanded(
@@ -134,9 +137,12 @@ class NotificationScreen extends StatelessWidget {
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
-                if (provider.filteredNotifications.isEmpty)
-                  const Center(
-                    child: Text('No matching notifications'),
+                if (provider.filteredNotifications.isEmpty &&
+                    provider.error == null)
+                  ReportingUi.emptyState(
+                    icon: Icons.notifications_none,
+                    title: 'No notifications',
+                    subtitle: 'There are no notifications matching your filters.',
                   ),
                 for (final item in provider.filteredNotifications)
                   Card(

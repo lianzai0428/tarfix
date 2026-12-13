@@ -142,7 +142,7 @@ Future<void> createReportingTables(Database db) async {
 
   // Indexes for per-user queries and sync lookups
   await db.execute(
-    'CREATE INDEX IF NOT EXISTS IF NOT EXISTS idx_report_drafts_user ON report_drafts(user_id, updated_at DESC)',
+    'CREATE INDEX IF NOT EXISTS idx_report_drafts_user ON report_drafts(user_id, updated_at DESC)',
   );
   await db.execute(
     'CREATE INDEX IF NOT EXISTS idx_cached_reports_user ON cached_reports(user_id, reported_at DESC)',

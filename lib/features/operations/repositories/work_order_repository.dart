@@ -221,11 +221,6 @@ class WorkOrderRepository {
 
     final now = DateTime.now();
 
-    _validatePriorityDeadline(
-      priority: priority,
-      dueAt: dueAt,
-    );
-
     final existingOrders = await fetchSourceWorkOrders(
       reportId: reportId,
       eventId: eventId,
@@ -299,7 +294,14 @@ class WorkOrderRepository {
           'Event is not eligible for maintenance',
         );
       }
+
+      dueAt = endAt;
     }
+
+    _validatePriorityDeadline(
+      priority: priority,
+      dueAt: dueAt,
+    );
 
     // Generate WorkOrder code
     final workOrderCode =
@@ -507,11 +509,39 @@ class WorkOrderRepository {
     }
 
     final userId = await _requireAssignedTechnician(order);
-
     if (order.status != WorkOrderStatus.assigned) {
       throw Exception(
         'Only assigned WorkOrders can be started',
       );
+    }
+
+    if (order.eventId != null) {
+      final event = await _supabase
+          .from('maintenance_events')
+          .select('start_at, end_at, status')
+          .eq('event_id', order.eventId!)
+          .single();
+      final startAt = DateTime.parse(
+        event['start_at'] as String,
+      );
+      final endAt = DateTime.parse(
+        event['end_at'] as String,
+      );
+      final currentTime = DateTime.now();
+      if (event['status'] == 'cancelled') {
+        throw Exception('Maintenance event has been cancelled');
+      }
+      if (currentTime.isBefore(startAt)) {
+        throw Exception(
+          'Maintenance cannot start before the scheduled event begins',
+        );
+      }
+      if (!currentTime.isBefore(endAt) &&
+          order.startedAt == null) {
+        throw Exception(
+          'The scheduled maintenance period has ended',
+        );
+      }
     }
 
     final reportId = order.reportId;
@@ -986,7 +1016,15 @@ class WorkOrderRepository {
         'Only active WorkOrders can be modified',
       );
     }
+    if (order.eventId != null) {
+      final event = await _supabase
+          .from('maintenance_events')
+          .select('end_at')
+          .eq('event_id', order.eventId!)
+          .single();
 
+      dueAt = DateTime.parse(event['end_at'] as String);
+    }
     // Determine whether priority has changed
     final priorityChanged = order.priority != priority;
 
@@ -999,7 +1037,7 @@ class WorkOrderRepository {
     _validatePriorityDeadline(
       priority: priority,
       dueAt: dueAt,
-      deadlineChanged: deadlineChanged,
+      deadlineChanged: order.eventId == null && deadlineChanged,
     );
 
     // No changes required
@@ -1207,17 +1245,43 @@ class WorkOrderRepository {
         maintenance_reports(
           report_code,
           title,
+          location_id,
           locations(name, campus_id, campuses(campus_name))
         ),
         maintenance_events(
           title,
-          locations(name, campus_id, campuses(campus_name))
+          location_id,
+          locations(name, campus_id, campuses(campus_name)),
+          start_at,
+          end_at
         )
       ''')
         .inFilter(
       'work_order_id',
       orders.map((order) => order.workOrderId).toList(),
     );
+    final locations = await _supabase
+        .from('locations')
+        .select('location_id, parent_location_id, name');
+    final locationMap = {
+      for (final location in locations)
+        location['location_id'] as String: location,
+    };
+    for (final row in response) {
+      final source = (row['maintenance_reports'] ??
+          row['maintenance_events']) as Map<String, dynamic>?;
+      if (source == null) continue;
+      final names = <String>[];
+      final visited = <String>{};
+      String? id = source['location_id'] as String?;
+      while (id != null && visited.add(id)) {
+        final location = locationMap[id];
+        if (location == null) break;
+        names.insert(0, location['name'] as String);
+        id = location['parent_location_id'] as String?;
+      }
+      source['location_path'] = names.join(' > ');
+    }
 
     return {
       for (final row in response)

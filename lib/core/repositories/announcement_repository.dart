@@ -68,7 +68,7 @@ class AnnouncementRepository {
 
     final response = await _supabase
         .from('announcements')
-        .select()
+        .select('*, campuses(campus_name)')
         .order('published_at', ascending: false);
 
     return response
@@ -95,7 +95,7 @@ class AnnouncementRepository {
 
     final campusId = profile['campus_id'] as String?;
 
-    var query = _supabase.from('announcements').select();
+    var query = _supabase.from('announcements').select('*, campuses(campus_name)');
 
     if (campusId == null) {
       query = query.eq('target_type', 'all');

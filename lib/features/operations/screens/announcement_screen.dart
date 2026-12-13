@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-
+import '../../reporting/widgets/reporting_ui.dart';
 import '../../../core/database/supabase_config.dart';
 import '../../../core/enums/announcement_target_type.dart';
 import '../../../core/models/announcement.dart';
@@ -35,7 +35,7 @@ class AnnouncementScreen extends StatelessWidget {
       final events = await SupabaseConfig.client
           .from('maintenance_events')
           .select('event_id, title')
-          .order('title');
+          .order('title', ascending: true);
 
       if (!context.mounted) return;
 
@@ -269,7 +269,7 @@ class AnnouncementScreen extends StatelessWidget {
         ),
 
         if (provider.error != null)
-          Text(provider.error!),
+          ReportingUi.errorBanner(context, provider.error!,),
 
         Expanded(
           child: provider.isLoading
@@ -280,8 +280,13 @@ class AnnouncementScreen extends StatelessWidget {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(12),
               children: [
-                if (provider.filteredAnnouncements.isEmpty)
-                  const Text('No matching announcements'),
+                if (provider.filteredAnnouncements.isEmpty &&
+                    provider.error == null)
+                  ReportingUi.emptyState(
+                    icon: Icons.campaign_outlined,
+                    title: 'No announcements',
+                    subtitle: 'There are no announcements matching your filters.',
+                  ),
                 for (final item in provider.filteredAnnouncements)
                   Card(
                     child: ListTile(
@@ -293,7 +298,7 @@ class AnnouncementScreen extends StatelessWidget {
                             '${item.category} · '
                                 '${item.targetType == AnnouncementTargetType.all
                                 ? 'All campuses'
-                                : 'Campus-specific'}',
+                                : item.targetCampusName ?? 'Unknown campus'}',
                           ),
                           const SizedBox(height: 8),
                           Text(item.message),

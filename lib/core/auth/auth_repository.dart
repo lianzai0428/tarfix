@@ -87,7 +87,7 @@ class AuthRepository {
         .from('campuses')
         .select()
         .eq('status', 'active')
-        .order('campus_name');
+        .order('campus_name', ascending: true);
 
     return rows.map(Campus.fromJson).toList();
   }

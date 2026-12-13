@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:tarfix/core/database/supabase_config.dart';
 import 'package:tarfix/features/reporting/models/reporting_models.dart';
 import 'package:tarfix/features/reporting/providers/reporting_provider.dart';
-import 'package:tarfix/features/reporting/screens/accessibility_settings_screen.dart';
+import 'package:tarfix/core/auth/screens/profile_screen.dart';
 import 'package:tarfix/features/reporting/screens/announcements_events_screen.dart';
 import 'package:tarfix/features/reporting/screens/create_report_screen.dart';
 import 'package:tarfix/features/reporting/screens/drafts_screen.dart';
@@ -12,6 +12,8 @@ import 'package:tarfix/features/reporting/screens/location_asset_browser_screen.
 import 'package:tarfix/features/reporting/screens/notifications_screen.dart';
 import 'package:tarfix/features/reporting/screens/report_detail_screen.dart';
 import 'package:tarfix/features/reporting/widgets/reporting_ui.dart';
+
+
 
 import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -243,15 +245,20 @@ class _ReporterHomeScreenState extends State<ReporterHomeScreen> {
                   : () => provider.refreshReports(_effectiveReporterId),
             ),
             IconButton(
-              tooltip: 'Display & Accessibility',
+              tooltip: 'Profile',
               icon: Icon(
-                Icons.tune_rounded,
+                Icons.person_outline,
                 color: ReportingTheme.textPrimary,
               ),
               onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => const AccessibilitySettingsScreen(),
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(
+                        title: const Text('Profile'),
+                      ),
+                      body: const ProfileScreen(),
+                    ),
                   ),
                 );
               },

@@ -1,14 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-
 import '../providers/report_lifecycle_provider.dart';
-
 import '../providers/work_order_provider.dart';
 import 'work_order_creation_screen.dart';
 import 'work_order_details_screen.dart';
-
 import 'package:intl/intl.dart';
 import '../../../core/models/report_status_history.dart';
+import '../../reporting/widgets/reporting_ui.dart';
 
 class ReportDetailsScreen extends StatelessWidget {
   const ReportDetailsScreen({
@@ -182,53 +180,58 @@ class ReportDetailsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(
-            report['title'],
-            style: Theme.of(context).textTheme.headlineSmall,
+          ReportingUi.sectionCard(
+            context,
+            title: 'Report Overview',
+            icon: Icons.description_outlined,
+            children: [
+              Text(
+                report['title'],
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ReportingUi.statusBadge(report['current_status'],),
+                  ReportingUi.statusBadge(report['priority'],),
+                ],
+              ),
+              const Divider(height: 24),
+              ReportingUi.detailField(context, 'Description', report['description'],),
+              ReportingUi.detailField(context, 'Issue category', provider.issueCategory(report),),
+              ReportingUi.detailField(context, 'Reported at',
+                DateFormat('dd MMM yyyy, hh:mm a').format(
+                  DateTime.parse(report['reported_at']).toLocal(),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
-          Text(report['description']),
-          const Divider(),
-          ListTile(
-            title: const Text('Status'),
-            subtitle: Text(report['current_status']),
+          ReportingUi.sectionCard(
+            context,
+            title: 'Location & Asset',
+            icon: Icons.location_on_outlined,
+            children: [
+              ReportingUi.detailField(context, 'Campus', provider.campusName(report),),
+              ReportingUi.detailField(context, 'Location', provider.locationName(report),),
+              ReportingUi.detailField(context, 'Asset', provider.assetName(report).isEmpty
+                    ? 'No associated asset'
+                    : provider.assetName(report),
+              ),
+            ],
           ),
-          ListTile(
-            title: const Text('Priority'),
-            subtitle: Text(report['priority']),
+          const SizedBox(height: 12),
+          ReportingUi.sectionCard(
+            context,
+            title: 'Reporter Information',
+            icon: Icons.person_outline,
+            children: [
+              ReportingUi.detailField(context, 'Reported by', provider.reporterName(report),),
+            ],
           ),
-          ListTile(
-            title: const Text('Reporter'),
-            subtitle: Text(provider.reporterName(report)),
-          ),
-          ListTile(
-            title: const Text('Campus'),
-            subtitle: Text(provider.campusName(report)),
-          ),
-          ListTile(
-            title: const Text('Location'),
-            subtitle: Text(provider.locationName(report)),
-          ),
-          ListTile(
-            title: const Text('Asset'),
-            subtitle: Text(
-              provider.assetName(report).isEmpty
-                  ? 'No associated asset'
-                  : provider.assetName(report),
-            ),
-          ),
-          ListTile(
-            title: const Text('Issue category'),
-            subtitle: Text(provider.issueCategory(report)),
-          ),
-          ListTile(
-            title: const Text('Reported at'),
-            subtitle: Text(
-              DateTime.parse(report['reported_at'])
-                  .toLocal()
-                  .toString(),
-            ),
-          ),
+          const SizedBox(height: 12),
           const Divider(),
           OutlinedButton.icon(
             onPressed: () => _showHistory(context),

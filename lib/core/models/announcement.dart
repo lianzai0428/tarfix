@@ -8,6 +8,7 @@ class Announcement {
   final String? eventId;
   final AnnouncementTargetType targetType;
   final String? targetId;
+  final String? targetCampusName;
   final DateTime publishedAt;
   final String createdBy;
 
@@ -19,6 +20,7 @@ class Announcement {
     this.eventId,
     required this.targetType,
     this.targetId,
+    this.targetCampusName,
     required this.publishedAt,
     required this.createdBy,
   });
@@ -34,6 +36,7 @@ class Announcement {
         json['target_type'] as String,
       ),
       targetId: json['target_id'] as String?,
+      targetCampusName: json['campuses']?['campus_name'] as String?,
       publishedAt: DateTime.parse(
         json['published_at'] as String,
       ),

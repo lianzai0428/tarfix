@@ -70,14 +70,36 @@ class WorkOrderProvider extends ChangeNotifier {
     ] as Map<String, dynamic>?;
   }
 
+  DateTime? sourceEventStartAt(WorkOrder order) {
+    if (order.eventId == null) return null;
+
+    return DateTime.tryParse(
+      _sourceOf(order)?['start_at'] as String? ?? '',
+    );
+  }
+
+  DateTime? sourceEventEndAt(WorkOrder order) {
+    if (order.eventId == null) return null;
+
+    return DateTime.tryParse(
+      _sourceOf(order)?['end_at'] as String? ?? '',
+    );
+  }
+
   String sourceTitle(WorkOrder order) =>
       _sourceOf(order)?['title'] as String? ?? order.instructions;
 
   String? sourceReportCode(WorkOrder order) =>
       _sourceOf(order)?['report_code'] as String?;
 
-  String? sourceLocationName(WorkOrder order) =>
-      _sourceOf(order)?['locations']?['name'] as String?;
+  String? sourceLocationName(WorkOrder order) {
+    final source = _sourceOf(order);
+    final path = source?['location_path'] as String?;
+    if (path != null && path.isNotEmpty) {
+      return path;
+    }
+    return source?['locations']?['name'] as String?;
+  }
 
   String? sourceCampusId(WorkOrder order) =>
       _sourceOf(order)?['locations']?['campus_id'] as String?;

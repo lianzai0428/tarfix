@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-
 import '../../../core/enums/work_order_status.dart';
 import '../providers/work_order_provider.dart';
 import 'work_order_details_screen.dart';
-
 import '../../../core/enums/priority.dart';
 import '../providers/technician_provider.dart';
+import '../../reporting/widgets/reporting_ui.dart';
+import 'package:intl/intl.dart';
 
 class WorkOrderListScreen extends StatelessWidget {
   const WorkOrderListScreen({super.key});
@@ -262,16 +262,20 @@ class WorkOrderListScreen extends StatelessWidget {
                 children: [
                   if (provider.error != null)
                     ListTile(
-                      title: Text(provider.error!),
+                      title: ReportingUi.errorBanner(
+                        context,
+                        provider.error!,
+                      ),
                       trailing: IconButton(
                         icon: const Icon(Icons.refresh),
                         onPressed: provider.loadWorkOrders,
                       ),
                     ),
-                  if (orders.isEmpty &&
-                      provider.error == null)
-                    const Center(
-                      child: Text('No WorkOrders found'),
+                  if (orders.isEmpty && provider.error == null)
+                    ReportingUi.emptyState(
+                      icon: Icons.assignment_outlined,
+                      title: 'No WorkOrders found',
+                      subtitle: 'No WorkOrders match your current filters.',
                     ),
                   for (final order in orders)
                     Card(
@@ -279,19 +283,29 @@ class WorkOrderListScreen extends StatelessWidget {
                         title: Text(
                           provider.sourceTitle(order),
                         ),
-                        subtitle: Text(
-                          '${order.workOrderCode}\n'
-                              '${order.status.value} | '
-                              '${order.priority.name}',
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(order.workOrderCode),
+                            if (order.dueAt != null)
+                              Text(
+                                'Due: ${DateFormat('dd MMM yyyy, hh:mm a')
+                                    .format(order.dueAt!.toLocal())}',
+                              ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                ReportingUi.statusBadge(order.status.value),
+                                ReportingUi.statusBadge(order.priority.name),
+                                if (order.isOverdue)
+                                  ReportingUi.statusBadge('overdue'),
+                              ],
+                            ),
+                          ],
                         ),
-                        trailing: Icon(
-                          order.isOverdue
-                              ? Icons.warning_amber
-                              : Icons.chevron_right,
-                          color: order.isOverdue
-                              ? Colors.red
-                              : null,
-                        ),
+                        trailing: const Icon(Icons.chevron_right),
                         onTap: () {
                           Navigator.push(
                             context,

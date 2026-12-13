@@ -10,7 +10,7 @@ class EventRepository {
     try {
       // Best-effort: store scheduled -> ongoing -> ended by the clock. Never blocks reading.
       await syncStatuses();
-      final rows = await _supabase.from('maintenance_events').select().order('start_at');
+      final rows = await _supabase.from('maintenance_events').select().order('start_at', ascending: true);
       final db = await LocalDatabase().database;
       final batch = db.batch();
       batch.delete('resource_events');

@@ -58,6 +58,10 @@ class ReportLifecycleProvider extends ChangeNotifier {
   }
 
   String locationName(Map<String, dynamic> report) {
+    final path = report['location_path'] as String?;
+    if (path != null && path.isNotEmpty) {
+      return path;
+    }
     return report['locations']?['name']
     as String? ?? '';
   }

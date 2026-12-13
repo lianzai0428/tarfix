@@ -236,11 +236,27 @@ class ReportingRepository {
     final db = await LocalDatabase().database;
 
     // 1. Persist locally first for offline resilience.
-    await db.insert(
-      'cached_reports',
-      {...draftReport.toSqliteMap(), 'user_id': reporterId},
-      conflictAlgorithm: ConflictAlgorithm.replace,
+    final initialHistory = ReportStatusHistoryItem(
+      historyId: reportId,
+      reportId: reportId,
+      oldStatus: null,
+      newStatus: 'pending',
+      changedBy: reporterId,
+      note: 'Report submitted',
+      changedAt: now,
     );
+    await db.transaction((txn) async {
+      await txn.insert(
+        'cached_reports',
+        {...draftReport.toSqliteMap(), 'user_id': reporterId},
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      await txn.insert(
+        'cached_report_history',
+        {...initialHistory.toMap(), 'user_id': reporterId},
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    });
 
     final allReports = await _getLocalReportsByUser(reporterId);
     return allReports.firstWhere(
@@ -366,6 +382,39 @@ class ReportingRepository {
     return _getLocalReportsByUser(reporterId);
   }
 
+  //history synchronization helper
+  Future<void> _pushQueuedStatusHistory(
+      Database db,
+      MaintenanceReport report,
+      String reporterId,
+  ) async {
+    final historyRows = await db.query(
+      'cached_report_history',
+      where: 'user_id = ? AND report_id = ? '
+          'AND changed_by = ? AND new_status = ?',
+      whereArgs: [
+        reporterId,
+        report.reportId,
+        reporterId,
+        report.currentStatus,
+      ],
+      orderBy: 'changed_at DESC',
+      limit: 1,
+    );
+    if (historyRows.isEmpty) {
+      throw StateError('Pending status history not found.');
+    }
+    final entry = ReportStatusHistoryItem.fromMap(
+      historyRows.first,
+    );
+    await _supabase
+        .from('report_status_history')
+        .upsert(
+      entry.toMap(),
+      ignoreDuplicates: true,
+    );
+  }
+
   // Upload queued offline creations, content edits, and status updates to Supabase.
   //
   Future<void> _pushUnsyncedReports(
@@ -373,17 +422,13 @@ class ReportingRepository {
         void Function(String, String)? onConflict,
       }) async {
     final db = await LocalDatabase().database;
-
     final rows = await db.query(
       'cached_reports',
       where: 'user_id = ? AND sync_status != ?',
       whereArgs: [reporterId, 'synced'],
       orderBy: 'reported_at ASC',
     );
-
-    final pendingList =
-    rows.map(MaintenanceReport.fromMap).toList();
-
+    final pendingList = rows.map(MaintenanceReport.fromMap).toList();
     for (final report in pendingList) {
       try {
         var remote = await _supabase
@@ -392,34 +437,65 @@ class ReportingRepository {
             .eq('report_id', report.reportId)
             .eq('reporter_id', reporterId)
             .maybeSingle();
-
         final targetStatus = report.currentStatus;
-
-        if (report.syncStatus == 'pending_create' &&
-            remote == null) {
-          remote = await _supabase
-              .from('maintenance_reports')
-              .insert({
-            ...report.toSupabaseInsertMap(),
-            'current_status': 'pending',
-          })
-              .select()
-              .single();
-
-          if (targetStatus == 'pending') {
-            await db.update(
-              'cached_reports',
-              {'sync_status': 'synced'},
-              where: 'user_id = ? AND report_id = ?',
-              whereArgs: [reporterId, report.reportId],
+        if (report.syncStatus == 'pending_create') {
+          if (remote == null) {
+            remote = await _supabase
+                .from('maintenance_reports')
+                .insert({
+                  ...report.toSupabaseInsertMap(),
+                  'current_status': 'pending',
+                })
+                .select()
+                .single();
+          }
+          final existingHistory = await _supabase
+              .from('report_status_history')
+              .select('history_id, old_status')
+              .eq('report_id', report.reportId)
+              .eq('new_status', 'pending');
+          final hasInitialHistory = existingHistory.any(
+                (entry) => entry['old_status'] == null,
+          );
+          if (!hasInitialHistory) {
+            final initialHistory = ReportStatusHistoryItem(
+              historyId: report.reportId,
+              reportId: report.reportId,
+              oldStatus: null,
+              newStatus: 'pending',
+              changedBy: reporterId,
+              note: 'Report submitted',
+              changedAt: report.reportedAt,
             );
-
-            continue;
+            await _supabase
+                .from('report_status_history')
+                .upsert(
+              initialHistory.toMap(),
+              ignoreDuplicates: true,
+            );
           }
         }
-
         if (remote == null) continue;
+        if (report.syncStatus == 'pending_history') {
+          await _pushQueuedStatusHistory(
+            db,
+            report,
+            reporterId,
+          );
 
+          final syncedReport = MaintenanceReport.fromMap(remote);
+
+          await db.insert(
+            'cached_reports',
+            {
+              ...syncedReport.toSqliteMap(),
+              'user_id': reporterId,
+            },
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+
+          continue;
+        }
         final expectedStatus =
         targetStatus == 'reopened'
             ? 'resolved'
@@ -525,37 +601,19 @@ class ReportingRepository {
         }
 
         if (targetStatus != 'pending') {
-          final historyRows = await db.query(
-            'cached_report_history',
-            where: 'user_id = ? AND report_id = ? '
-                'AND changed_by = ? AND new_status = ?',
-            whereArgs: [
-              reporterId,
-              report.reportId,
-              reporterId,
-              targetStatus,
-            ],
-            orderBy: 'changed_at DESC',
-            limit: 1,
+          await db.update(
+            'cached_reports',
+            {'sync_status': 'pending_history'},
+            where: 'user_id = ? AND report_id = ?',
+            whereArgs: [reporterId, report.reportId],
           );
-
-          if (historyRows.isNotEmpty) {
-            final entry = ReportStatusHistoryItem.fromMap(
-              historyRows.first,
-            );
-
-            await _supabase
-                .from('report_status_history')
-                .upsert(
-              entry.toMap(),
-              ignoreDuplicates: true,
-            );
-          }
+          await _pushQueuedStatusHistory(
+            db,
+            report,
+            reporterId,
+          );
         }
-
-        final syncedReport =
-        MaintenanceReport.fromMap(updated);
-
+        final syncedReport = MaintenanceReport.fromMap(updated);
         await db.insert(
           'cached_reports',
           {
@@ -608,28 +666,28 @@ class ReportingRepository {
     final db = await LocalDatabase().database;
 
     // 1. Update local SQLite state and audit log first.
-    await db.update(
-      'cached_reports',
-      {
-        'current_status': targetStatus,
-        if (targetStatus == 'reopened')
-          'resolved_at': null,  //new integration with reopened transition state
-        // reopening must clear the previous resolution timestamp.
-        'sync_status': report.syncStatus == 'pending_create'
-            ? 'pending_create'
-            : 'pending_update',
-        // cancelling a report that has never reached Supabase
-        // must not incorrectly convert it into an update operation
-        // for a nonexistent remote record.
-      },
-      where: 'user_id = ? AND report_id = ?',
-      whereArgs: [userId, report.reportId],
-    );
-    await db.insert(
-      'cached_report_history',
-      {...historyItem.toMap(), 'user_id': userId},
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.transaction((txn) async {
+      await txn.update(
+        'cached_reports',
+        {
+          'current_status': targetStatus,
+
+          if (targetStatus == 'reopened')
+            'resolved_at': null,
+
+          'sync_status': report.syncStatus == 'pending_create'
+              ? 'pending_create'
+              : 'pending_update',
+        },
+        where: 'user_id = ? AND report_id = ?',
+        whereArgs: [userId, report.reportId],
+      );
+      await txn.insert(
+        'cached_report_history',
+        {...historyItem.toMap(), 'user_id': userId},
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    });
 
   }
 
@@ -827,15 +885,13 @@ class ReportingRepository {
       final relevantItems = allItems.where((a) {
         final type = a.targetType.toLowerCase();
         final target = (a.targetId ?? '').toLowerCase();
-        if (type == 'all' || type.isEmpty) return true;
-        if (type == 'role') {
-          return target.isEmpty || target == 'reporter';
-        }
+        if (type == 'all') return true;
         if (type == 'campus') {
-          if (userCampusId == null || userCampusId.isEmpty) return true;
-          return target.isEmpty || target == userCampusId.toLowerCase();
+          return userCampusId != null &&
+              userCampusId.isNotEmpty &&
+              target == userCampusId.toLowerCase();
         }
-        return true;
+        return false;
       }).toList();
 
       await db.transaction((txn) async {
@@ -876,7 +932,7 @@ class ReportingRepository {
       final remoteRaw = await _supabase
           .from('maintenance_events')
           .select()
-          .order('start_at', ascending: true);
+          .order('start_at', ascending: false);
 
       final items = (remoteRaw as List)
           .map(
@@ -905,7 +961,7 @@ class ReportingRepository {
         'cached_maintenance_events',
         where: 'user_id = ?',
         whereArgs: [userId],
-        orderBy: 'start_at ASC',
+        orderBy: 'start_at DESC',
       );
       return rows.map(MaintenanceEventItem.fromMap).toList();
     }

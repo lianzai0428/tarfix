@@ -6,6 +6,8 @@ import '../../../core/enums/priority.dart';
 import '../providers/report_lifecycle_provider.dart';
 import 'report_details_screen.dart';
 
+import '../../reporting/widgets/reporting_ui.dart';
+
 class ReportQueueScreen extends StatelessWidget {
   const ReportQueueScreen({super.key});
 
@@ -105,7 +107,10 @@ class ReportQueueScreen extends StatelessWidget {
                 itemBuilder: (context, index) {
                   if (provider.error != null) {
                     return ListTile(
-                      title: Text(provider.error!),
+                      title: ReportingUi.errorBanner(
+                        context,
+                        provider.error!,
+                      ),
                       trailing: IconButton(
                         icon: const Icon(Icons.refresh),
                         onPressed: provider.loadReports,
@@ -113,33 +118,41 @@ class ReportQueueScreen extends StatelessWidget {
                     );
                   }
                   if (reports.isEmpty) {
-                    return const Center(
-                      child: Text('No matching reports'),
+                    return ReportingUi.emptyState(
+                      icon: Icons.description_outlined,
+                      title: 'No reports found',
+                      subtitle: 'No reports match your current filters.',
                     );
                   }
                   final report = reports[index];
                   return Card(
                     child: ListTile(
                       title: Text(report['title']),
-                      subtitle: Text(
-                        "${report['report_code']}\n"
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text("${report['report_code']}"),
+                          Text(
                             "${provider.campusName(report)} · "
-                            "${provider.locationName(report)}\n"
-                            "${report['current_status']} | "
-                            "${report['priority']}",
+                                "${provider.locationName(report)}",
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              ReportingUi.statusBadge(report['current_status'] as String,),
+                              ReportingUi.statusBadge(report['priority'] as String,),
+                            ],
+                          ),
+                        ],
                       ),
-                      isThreeLine: true,
-                      trailing: const Icon(
-                        Icons.chevron_right,
-                      ),
+                      trailing: const Icon(Icons.chevron_right,),
                       onTap: () {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) =>
-                                ReportDetailsScreen(
-                                  reportId: report['report_id'],
-                                ),
+                            builder: (_) => ReportDetailsScreen(reportId: report['report_id'],),
                           ),
                         );
                       },

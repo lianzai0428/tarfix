@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-
+import '../../reporting/widgets/reporting_ui.dart';
 import '../models/technician_candidate.dart';
 import '../repositories/assignment_assistance_repository.dart';
 import '../providers/technician_provider.dart';
@@ -116,7 +116,10 @@ class _TechnicianAssignmentScreenState extends State<TechnicianAssignmentScreen>
                   }
                   if (snapshot.hasError) {
                     return Center(
-                      child: Text(snapshot.error.toString()),
+                      child: ReportingUi.errorBanner(
+                        context,
+                        snapshot.error.toString(),
+                      ),
                     );
                   }
                   final candidates = snapshot.data ?? [];
@@ -125,6 +128,12 @@ class _TechnicianAssignmentScreenState extends State<TechnicianAssignmentScreen>
                       Expanded(
                         child: ListView(
                           children: [
+                            if (candidates.isEmpty)
+                              ReportingUi.emptyState(
+                                icon: Icons.engineering_outlined,
+                                title: 'No suitable technicians',
+                                subtitle: 'Try changing the assignment filters.',
+                              ),
                             for (final candidate in candidates)
                               Card(
                                 child: ListTile(
@@ -208,7 +217,11 @@ class _TechnicianAssignmentScreenState extends State<TechnicianAssignmentScreen>
                           );
                           if (success) Navigator.pop(this.context);
                         },
-                        child: const Text('Confirm assignment'),
+                        child: ReportingUi.buttonContent(
+                          loading: orders.isSaving,
+                          label: 'Confirm assignment',
+                          loadingLabel: 'Assigning...',
+                        ),
                       ),
                     ],
                   );

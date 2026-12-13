@@ -10,7 +10,7 @@ import 'maintenance_verification_screen.dart';
 import '../../../core/enums/priority.dart';
 import '../models/work_order.dart';
 import '../providers/report_lifecycle_provider.dart';
-
+import '../../reporting/widgets/reporting_ui.dart';
 import 'package:intl/intl.dart';
 import '../models/work_order_history.dart';
 
@@ -90,6 +90,7 @@ class WorkOrderDetailsScreen extends StatelessWidget {
   ) async {
     Priority priority = order.priority;
     DateTime? dueAt = order.dueAt?.toLocal();
+    final isEventBased = order.eventId != null;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
@@ -118,40 +119,50 @@ class WorkOrderDetailsScreen extends StatelessWidget {
                   ListTile(
                     title: const Text('Deadline'),
                     subtitle: Text(
-                      dueAt?.toString() ?? 'Not specified',
+                      dueAt == null
+                          ? 'Not specified'
+                          : DateFormat('dd MMM yyyy, hh:mm a').format(dueAt!),
                     ),
-                    trailing: const Icon(Icons.calendar_month),
-                    onTap: () async {
+                    trailing: Icon(
+                      isEventBased
+                          ? Icons.lock_outline
+                          : Icons.calendar_month,
+                    ),
+                    onTap: isEventBased ? null : () async {
                       final now = DateTime.now();
-                      final lastDate = now.add(
-                        const Duration(days: 365),
-                      );
                       final date = await showDatePicker(
                         context: context,
                         initialDate: now,
                         firstDate: now,
-                        lastDate: lastDate,
+                        lastDate: now.add(const Duration(days: 365)),
                       );
                       if (date == null || !context.mounted) return;
+                      final time = await showTimePicker(
+                        context: context,
+                        initialTime: dueAt == null
+                            ? const TimeOfDay(hour: 23, minute: 59)
+                            : TimeOfDay.fromDateTime(dueAt!),
+                      );
+                      if (time == null || !context.mounted) return;
                       setState(() {
                         dueAt = DateTime(
                           date.year,
                           date.month,
                           date.day,
-                          23,
-                          59,
+                          time.hour,
+                          time.minute,
                         );
                       });
                     },
                   ),
-                  if (dueAt != null)
+                  if (!isEventBased && dueAt != null)
                     TextButton(
                       onPressed: () {
                         setState(() => dueAt = null);
                       },
                       child: const Text('Remove deadline'),
                     ),
-                  if (priority == Priority.high)
+                  if (!isEventBased && priority == Priority.high)
                     const Text(
                       'High-priority WorkOrders require a deadline.',
                     ),
@@ -164,7 +175,9 @@ class WorkOrderDetailsScreen extends StatelessWidget {
                 ),
                 FilledButton(
                   onPressed:
-                  priority == Priority.high && dueAt == null
+                  !isEventBased &&
+                      priority == Priority.high &&
+                      dueAt == null
                       ? null : () => Navigator.pop(dialogContext, true,),
                   child: const Text('Save'),
                 ),
@@ -293,14 +306,6 @@ class WorkOrderDetailsScreen extends StatelessWidget {
     );
   }
 
-  Widget _detail(String label, String value) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(label),
-      subtitle: Text(value),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<WorkOrderProvider>();
@@ -318,9 +323,7 @@ class WorkOrderDetailsScreen extends StatelessWidget {
         ),
       );
     }
-
     String technicianName = 'Unassigned';
-
     if (order.technicianId != null) {
       if (provider.isTechnician) {
         technicianName = 'You';
@@ -357,29 +360,91 @@ class WorkOrderDetailsScreen extends StatelessWidget {
         children: [
           if (provider.isUsingCache)
             const Text('Offline — displaying cached information'),
-          Text(
-            provider.sourceTitle(order),
-            style: Theme.of(context).textTheme.headlineSmall,
+          ReportingUi.sectionCard(context,
+            title: 'WorkOrder Overview',
+            icon: Icons.assignment_outlined,
+            children: [
+              Text(
+                provider.sourceTitle(order),
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ReportingUi.statusBadge(order.status.value),
+                  ReportingUi.statusBadge(order.priority.name),
+                  if (order.isOverdue)
+                    ReportingUi.statusBadge('overdue'),
+                ],
+              ),
+              const Divider(height: 24),
+              ReportingUi.detailField(context, 'Maintenance instructions', order.instructions,),
+              ReportingUi.detailField(
+                context,
+                order.reportId != null ? 'Source Report' : 'Source Event',
+                order.reportId != null
+                    ? (provider.sourceReportCode(order) ?? order.reportId!)
+                    : order.eventId!,
+              ),
+            ],
           ),
           const SizedBox(height: 12),
-          const Text(
-            'Maintenance instructions',
-            style: TextStyle(fontWeight: FontWeight.bold),
+          ReportingUi.sectionCard(
+            context,
+            title: 'Assignment & Location',
+            icon: Icons.engineering_outlined,
+            children: [
+              ReportingUi.detailField(context, 'Technician', technicianName,),
+              ReportingUi.detailField(context, 'Campus', provider.sourceCampusName(order) ?? 'Unavailable',),
+              ReportingUi.detailField(context, 'Location', provider.sourceLocationName(order) ?? 'Unavailable',),
+            ],
           ),
-          Text(order.instructions),
-          const Divider(),
-          _detail('Status', order.status.value),
-          _detail('Priority', order.priority.name),
-          _detail('Source', order.reportId != null
-              ? 'Maintenance report' : 'Maintenance event',
+          const SizedBox(height: 12),
+          ReportingUi.sectionCard(
+            context,
+            title: 'Schedule',
+            icon: Icons.calendar_month_outlined,
+            children: [
+              ReportingUi.detailField(
+                context,
+                'Created at',
+                DateFormat('dd MMM yyyy, hh:mm a').format(order.createdAt.toLocal()),
+              ),
+              if (order.eventId != null) ...[
+                ReportingUi.detailField(
+                  context,
+                  'Scheduled start',
+                  provider.sourceEventStartAt(order) == null
+                      ? 'Unavailable'
+                      : DateFormat('dd MMM yyyy, hh:mm a').format(
+                    provider.sourceEventStartAt(order)!.toLocal(),
+                  ),
+                ),
+                ReportingUi.detailField(
+                  context,
+                  'Scheduled end',
+                  provider.sourceEventEndAt(order) == null
+                      ? 'Unavailable'
+                      : DateFormat('dd MMM yyyy, hh:mm a').format(
+                    provider.sourceEventEndAt(order)!.toLocal(),
+                  ),
+                ),
+              ],
+              ReportingUi.detailField(context, 'Deadline',
+                order.dueAt == null
+                    ? 'Not specified'
+                    : DateFormat('dd MMM yyyy, hh:mm a')
+                    .format(order.dueAt!.toLocal()),
+              ),
+              if (order.isOverdue)
+                Text('This WorkOrder is overdue.',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.bold,),
+                ),
+            ],
           ),
-          _detail('Campus', provider.sourceCampusName(order) ?? 'Unavailable',),
-          _detail('Location', provider.sourceLocationName(order) ?? 'Unavailable',),
-          _detail('Technician', technicianName),
-          _detail('Deadline', order.dueAt?.toLocal().toString() ?? 'Not specified',),
-          _detail('Created at', order.createdAt.toLocal().toString(),),
-          if (order.isOverdue)
-            const Text('This WorkOrder is overdue', style: TextStyle(color: Colors.red),),
+          const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: provider.isUsingCache
                 ? null
@@ -476,7 +541,7 @@ class WorkOrderDetailsScreen extends StatelessWidget {
               child: CircularProgressIndicator(),
             ),
           if (provider.error != null)
-            Text(provider.error!),
+            ReportingUi.errorBanner(context, provider.error!,),
         ],
       ),
     );

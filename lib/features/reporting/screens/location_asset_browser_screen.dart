@@ -191,7 +191,9 @@ class _LocationAssetBrowserScreenState
                     ),
                   ),
                   _buildBreadcrumbPill(
-                    label: _navigationStack[i].name,
+                    label: i == 0
+                        ? '${provider.campusName(_navigationStack[i].campusId)} > ${_navigationStack[i].name}'
+                        : _navigationStack[i].name,
                     isActive: i == _navigationStack.length - 1,
                     onTap: i == _navigationStack.length - 1
                         ? null
@@ -344,7 +346,9 @@ class _LocationAssetBrowserScreenState
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      loc.name,
+                                      loc.locationType == 'building'
+                                          ? '${provider.campusName(loc.campusId)} > ${loc.name}'
+                                          : loc.name,
                                       style: TextStyle(
                                         fontSize: 15,
                                         fontWeight: FontWeight.w700,

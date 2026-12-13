@@ -5,9 +5,9 @@ import 'package:tarfix/features/resources/models/maintenance_event.dart';
 import 'package:tarfix/features/resources/providers/event_provider.dart';
 import 'package:tarfix/features/resources/screens/event_details_screen.dart';
 import 'package:tarfix/features/resources/screens/event_form_screen.dart';
+import '../../reporting/widgets/reporting_ui.dart';
 
-const _navy = Color(0xFF1B3A6B);
-const _background = Color(0xFFF4F6FA);
+
 
 /// (text colour, background colour) for an event status chip.
 (Color, Color) eventStatusColors(String status) {
@@ -65,11 +65,8 @@ class _EventsListView extends StatelessWidget {
     final events = provider.events;
 
     return Scaffold(
-      backgroundColor: _background,
       appBar: AppBar(
         title: const Text('Maintenance Events'),
-        backgroundColor: _navy,
-        foregroundColor: Colors.white,
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.of(context).push(MaterialPageRoute(
@@ -78,8 +75,6 @@ class _EventsListView extends StatelessWidget {
             child: const EventFormScreen(),
           ),
         )),
-        backgroundColor: _navy,
-        foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
         label: const Text('Create Event'),
       ),
@@ -121,7 +116,7 @@ class _EventsListView extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(provider.error!, textAlign: TextAlign.center),
+              ReportingUi.errorBanner(context, provider.error!),
               const SizedBox(height: 12),
               FilledButton(onPressed: provider.load, child: const Text('Retry')),
             ],
@@ -132,10 +127,16 @@ class _EventsListView extends StatelessWidget {
     return RefreshIndicator(
       onRefresh: provider.load,
       child: events.isEmpty
-          ? ListView(children: const [
-              SizedBox(height: 120),
-              Center(child: Text('No events found')),
-            ])
+          ? ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                ReportingUi.emptyState(
+                  icon: Icons.event_outlined,
+                  title: 'No maintenance events',
+                  subtitle: 'No events match your current filters.',
+                ),
+              ],
+            )
           : ListView.builder(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
               itemCount: events.length,
@@ -146,11 +147,10 @@ class _EventsListView extends StatelessWidget {
 
   Widget _card(BuildContext context, EventProvider provider, MaintenanceEvent e) {
     final status = e.effectiveStatus();
-    final colors = eventStatusColors(status);
     final fmt = DateFormat('d MMM, h:mm a');
 
     return Card(
-      color: Colors.white,
+      color: Theme.of(context).cardColor,
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -171,26 +171,12 @@ class _EventsListView extends StatelessWidget {
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
               const SizedBox(height: 2),
               Text('${e.category} · ${provider.locationName(e.locationId)}',
-                  style: const TextStyle(color: Color(0xFF4A5A75))),
+                  style: TextStyle(color: ReportingTheme.textSecondary)),
               const SizedBox(height: 2),
               Text('${fmt.format(e.startAt)} to ${fmt.format(e.endAt)}',
-                  style: const TextStyle(color: Color(0xFF4A5A75), fontSize: 13)),
+                  style: TextStyle(color: ReportingTheme.textSecondary, fontSize: 13)),
               const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: colors.$2,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  eventStatusLabel(status),
-                  style: TextStyle(
-                    color: colors.$1,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
+              ReportingUi.statusBadge(status),
             ],
           ),
         ),

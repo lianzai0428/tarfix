@@ -3,12 +3,14 @@ import 'package:uuid/uuid.dart';
 import 'package:tarfix/features/reporting/models/reporting_models.dart';
 import 'package:tarfix/features/reporting/repositories/reporting_repository.dart';
 import 'package:tarfix/features/reporting/widgets/reporting_ui.dart';
+import 'package:tarfix/features/resources/repositories/location_repository.dart';
 
 // Helper container holding resolved Building -> Floor -> Room IDs for a location.
 class ResolvedLocationHierarchy {
   final String? buildingId;
   final String? floorId;
   final String? roomId;
+
 
   const ResolvedLocationHierarchy({
     this.buildingId,
@@ -84,6 +86,7 @@ class ReportingProvider extends ChangeNotifier {
   List<NotificationItem> _notifications = [];
   List<AnnouncementItem> _announcements = [];
   List<MaintenanceEventItem> _maintenanceEvents = [];
+  Map<String, String> _campusNames = {};
 
   final Map<String, bool> _workOrderLockCache = {};
   bool _isCheckingWorkOrder = false;
@@ -108,7 +111,9 @@ class ReportingProvider extends ChangeNotifier {
   e.status.toLowerCase() == 'ongoing' ||
       e.status.toLowerCase() == 'scheduled')
       .toList();
-
+  String campusName(String campusId) {
+    return _campusNames[campusId] ?? 'Campus $campusId';
+  }
   bool get isLoading => _isLoading;
   bool get isSubmitting => _isSubmitting;
   bool get isCheckingWorkOrder => _isCheckingWorkOrder;
@@ -124,6 +129,18 @@ class ReportingProvider extends ChangeNotifier {
 
   bool hasWorkOrderLock(String reportId) =>
       _workOrderLockCache[reportId] ?? false;
+
+  Future<void> _loadCampusNames() async {
+    try {
+      final campuses = await LocationRepository().getCampuses();
+
+      _campusNames = {
+        for (final c in campuses) c.id: c.name,
+      };
+    } catch (_) {
+      // Retain existing campus names if loading fails.
+    }
+  }
 
   void clearError() {
     _errorMessage = null;
@@ -141,6 +158,7 @@ class ReportingProvider extends ChangeNotifier {
       await _repository.syncLookupData(userId: reporterId);
       _categories = await _repository.getIssueCategories(userId: reporterId);
       _locations = await _repository.getActiveLocations(userId: reporterId);
+      await _loadCampusNames();
       _allAssets = await _repository.getAllActiveAssets(userId: reporterId);
       _reports = await _repository.syncAndGetReports(
         reporterId,
@@ -171,6 +189,7 @@ class ReportingProvider extends ChangeNotifier {
       await _repository.syncLookupData(userId: reporterId);
       _categories = await _repository.getIssueCategories(userId: reporterId);
       _locations = await _repository.getActiveLocations(userId: reporterId);
+      await _loadCampusNames();
       _allAssets = await _repository.getAllActiveAssets(userId: reporterId);
       _reports = await _repository.syncAndGetReports(
         reporterId,

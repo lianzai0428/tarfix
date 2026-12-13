@@ -344,7 +344,7 @@ class TechnicianRepository {
         .from('campuses')
         .select('campus_id, campus_name')
         .eq('status', 'active')
-        .order('campus_name');
+        .order('campus_name', ascending: true);
 
     return {
       for (final row in response)

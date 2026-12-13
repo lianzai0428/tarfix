@@ -133,7 +133,8 @@ class MaintenanceReport {
   final DateTime reportedAt;
   final DateTime? resolvedAt;
 
-  // Local SQLite sync state: 'synced' | 'pending_create' | 'pending_update'
+  // Local SQLite sync state:
+ // 'synced' | 'pending_create' | 'pending_update' | 'pending_history'
   final String syncStatus;
 
   // Optional display labels resolved via local joins

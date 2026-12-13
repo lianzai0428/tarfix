@@ -1,11 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-
 import '../models/technician.dart';
 import '../providers/technician_provider.dart';
 import 'technician_form_screen.dart';
-
 import '../../../core/enums/employment_type.dart';
+import '../../reporting/widgets/reporting_ui.dart';
 
 class TechnicianListScreen extends StatelessWidget {
   const TechnicianListScreen({super.key});
@@ -230,7 +229,7 @@ class TechnicianListScreen extends StatelessWidget {
             label: const Text('Register Technician'),
           ),
           if (provider.error != null)
-            Text(provider.error!),
+            ReportingUi.errorBanner(context, provider.error!,),
           Expanded(
             child: provider.isLoading
                 ? const Center(
@@ -242,8 +241,13 @@ class TechnicianListScreen extends StatelessWidget {
                 physics:
                 const AlwaysScrollableScrollPhysics(),
                 children: [
-                  if (provider.filteredTechnicians.isEmpty)
-                    const Text('No matching Technicians'),
+                  if (provider.filteredTechnicians.isEmpty &&
+                      provider.error == null)
+                    ReportingUi.emptyState(
+                      icon: Icons.engineering_outlined,
+                      title: 'No technicians found',
+                      subtitle: 'No technicians match your current filters.',
+                    ),
                   for (final technician
                   in provider.filteredTechnicians)
                     Card(
@@ -251,12 +255,25 @@ class TechnicianListScreen extends StatelessWidget {
                         title: Text(
                           provider.technicianName(technician),
                         ),
-                        subtitle: Text(
-                          '${technician.specialization}\n'
-                              '${provider.technicianCampusName(technician) ?? 'No campus'}\n'
-                              '${technician.employmentType.name}',
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(technician.specialization),
+                            Text(
+                              provider.technicianCampusName(technician)
+                                  ?? 'No campus',
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                ReportingUi.statusBadge(technician.isActive ? 'active' : 'inactive',),
+                                ReportingUi.statusBadge(technician.employmentType.name,),
+                              ],
+                            ),
+                          ],
                         ),
-                        isThreeLine: true,
                         trailing: Switch(
                           value: technician.isActive,
                           onChanged: provider.isSaving

@@ -11,7 +11,7 @@ class LocationRepository {
 
   Future<List<Campus>> getCampuses() async {
     try {
-      final rows = await _supabase.from('campuses').select().order('campus_name');
+      final rows = await _supabase.from('campuses').select().order('campus_name', ascending: true);
       final db = await LocalDatabase().database;
       final batch = db.batch();
       batch.delete('resource_campuses');
@@ -35,7 +35,7 @@ class LocationRepository {
           .from('locations')
           .select()
           .eq('campus_id', campusId)
-          .order('name');
+          .order('name', ascending: true);
       final db = await LocalDatabase().database;
       final batch = db.batch();
       batch.delete('resource_locations', where: 'campus_id = ?', whereArgs: [campusId]);
@@ -59,20 +59,25 @@ class LocationRepository {
       final rows = await _supabase
           .from('locations')
           .select()
-          .eq('status', 'active')
-          .order('name');
+          .order('name', ascending: true);
       final db = await LocalDatabase().database;
       final batch = db.batch();
+      batch.delete('resource_locations');
       for (final r in rows) {
-        batch.insert('resource_locations', Location.fromJson(r).toJson(),
-            conflictAlgorithm: ConflictAlgorithm.replace);
+        batch.insert(
+          'resource_locations',
+          Location.fromJson(r).toJson(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
       }
       await batch.commit(noResult: true);
       return rows.map(Location.fromJson).toList();
     } catch (_) {
       final db = await LocalDatabase().database;
-      final rows = await db.query('resource_locations',
-          where: "status = 'active'", orderBy: 'name');
+      final rows = await db.query(
+        'resource_locations',
+        orderBy: 'name',
+      );
       return rows.map(Location.fromJson).toList();
     }
   }
@@ -114,6 +119,32 @@ class LocationRepository {
     }
   }
 
+  static String locationPath(
+      String id,
+      List<Location> locations,
+      List<Campus> campuses,
+  ) {
+    final locationMap = {
+      for (final location in locations)
+        location.id: location,
+    };
+    final selected = locationMap[id];
+    if (selected == null) return 'Unknown location';
+    final names = <String>[];
+    final visited = <String>{};
+    Location? current = selected;
+    while (current != null && visited.add(current.id)) {
+      names.insert(0, current.name);
+      current = locationMap[current.parentId];
+    }
+    final campusName = campuses
+        .where((c) => c.id == selected.campusId)
+        .firstOrNull
+        ?.name;
+    names.insert(0, campusName ?? 'Unknown campus');
+    return names.join(' > ');
+  }
+
   Future<void> updateLocation(String id, {String? name, String? status}) async {
     if (status == 'inactive') {
       final active = await _supabase
@@ -123,6 +154,46 @@ class LocationRepository {
           .eq('status', 'active');
       if (active.isNotEmpty) {
         throw StateError('Deactivate child locations first');
+      }
+      final assets = await _supabase
+          .from('assets')
+          .select('asset_id')
+          .eq('location_id', id)
+          .eq('is_deleted', false)
+          .limit(1);
+
+      if (assets.isNotEmpty) {
+        throw StateError(
+          'Cannot deactivate: this location contains registered assets.',
+        );
+      }
+      final reports = await _supabase
+          .from('maintenance_reports')
+          .select('report_id')
+          .eq('location_id', id)
+          .inFilter('current_status', [
+        'pending',
+        'in_progress',
+        'resolved',
+        'reopened',
+      ])
+          .limit(1);
+      if (reports.isNotEmpty) {
+        throw StateError(
+          'Cannot deactivate: this location has unresolved or unclosed reports.',
+        );
+      }
+      final events = await _supabase
+          .from('maintenance_events')
+          .select('event_id')
+          .eq('location_id', id)
+          .inFilter('status', ['scheduled', 'ongoing'])
+          .gt('end_at', DateTime.now().toUtc().toIso8601String())
+          .limit(1);
+      if (events.isNotEmpty) {
+        throw StateError(
+          'Cannot deactivate: this location has scheduled or ongoing events.',
+        );
       }
     }
     final changes = <String, dynamic>{

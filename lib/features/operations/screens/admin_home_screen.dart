@@ -74,10 +74,35 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       drawer: Drawer(
         child: ListView(
           children: [
-            const DrawerHeader(
-              child: Text('TARFix Admin'),
+            UserAccountsDrawerHeader(
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              accountName: Text(
+                context.watch<AuthProvider>().profile?.fullName
+                    ?? 'Administrator',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onPrimary,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              accountEmail: Text(
+                'TARFix Administration',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onPrimary,
+                ),
+              ),
+              currentAccountPicture: CircleAvatar(
+                backgroundColor: Colors.white,
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Image.asset(
+                    'assets/images/tarfix_logo.png',
+                    fit: BoxFit.contain,
+                  ),
+                ),
+              ),
             ),
-
             for (int i = 0; i < _titles.length; i++)
               ListTile(
                 leading: _titles[i] == 'Notifications'

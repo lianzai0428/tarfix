@@ -16,9 +16,7 @@ class LocalDatabase {
   Future<Database>? _database;
 
   Future<Database> get database async {
-    if (_database == null) {
-      _database = _initDatabase();
-    }
+    _database ??= _initDatabase();
 
     return await _database!;
   }

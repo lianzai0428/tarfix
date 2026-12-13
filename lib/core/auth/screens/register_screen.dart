@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../auth_provider.dart';
-
+import '../../../features/reporting/widgets/reporting_ui.dart';
 import '../../../features/resources/models/campus.dart';
 
 // Public registration screen restricted to the 'reporter' role.
@@ -69,7 +69,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final isLoading = context.watch<AuthProvider>().isLoading;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Reporter Registration')),
+      appBar: AppBar(
+        title: const Text('Create Account'),
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Form(
@@ -77,11 +79,31 @@ class _RegisterScreenState extends State<RegisterScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Center(
+                child: Image.asset(
+                  'assets/images/tarfix_logo.png',
+                  width: 100,
+                  height: 100,
+                  fit: BoxFit.contain,
+                  semanticLabel: 'TARFix logo',
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Reporter Registration',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Create an account to report and track campus maintenance issues.',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
               TextFormField(
                 controller: _nameController,
                 decoration: const InputDecoration(
                   labelText: 'Full Name',
-                  border: OutlineInputBorder(),
                 ),
                 validator: (v) =>
                 (v == null || v.trim().isEmpty) ? 'Required' : null,
@@ -92,7 +114,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 keyboardType: TextInputType.emailAddress,
                 decoration: const InputDecoration(
                   labelText: 'Email',
-                  border: OutlineInputBorder(),
                 ),
                 validator: (v) =>
                 (v == null || !v.contains('@')) ? 'Enter a valid email' : null,
@@ -103,7 +124,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 obscureText: true,
                 decoration: const InputDecoration(
                   labelText: 'Password',
-                  border: OutlineInputBorder(),
                 ),
                 validator: (v) =>
                 (v == null || v.length < 6) ? 'Minimum 6 characters' : null,
@@ -113,7 +133,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 initialValue: _affiliation,
                 decoration: const InputDecoration(
                   labelText: 'Affiliation',
-                  border: OutlineInputBorder(),
                 ),
                 items: const [
                   DropdownMenuItem(value: 'student', child: Text('Student')),
@@ -143,7 +162,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     isExpanded: true,
                     decoration: const InputDecoration(
                       labelText: 'Campus (Optional)',
-                      border: OutlineInputBorder(),
                     ),
                     items: [
                       const DropdownMenuItem<String>(
@@ -168,13 +186,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
               const SizedBox(height: 24),
               ElevatedButton(
                 onPressed: isLoading ? null : _handleRegister,
-                child: isLoading
-                    ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-                    : const Text('Register'),
+                child: ReportingUi.buttonContent(
+                  loading: isLoading,
+                  label: 'Register',
+                  loadingLabel: 'Registering...',
+                ),
               ),
             ],
           ),

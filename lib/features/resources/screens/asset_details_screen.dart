@@ -4,20 +4,49 @@ import 'package:provider/provider.dart';
 import 'package:tarfix/features/resources/models/asset.dart';
 import 'package:tarfix/features/resources/providers/asset_provider.dart';
 import 'package:tarfix/features/resources/screens/asset_form_screen.dart';
+import '../../reporting/widgets/reporting_ui.dart';
 
-const _navy = Color(0xFF1B3A6B);
-const _background = Color(0xFFF4F6FA);
 
 /// Admin view of one asset: details, edit and retire (soft delete).
-class AssetDetailsScreen extends StatelessWidget {
+class AssetDetailsScreen extends StatefulWidget {
   final String assetId;
 
-  const AssetDetailsScreen({super.key, required this.assetId});
+  const AssetDetailsScreen({
+    super.key,
+    required this.assetId,
+  });
+
+  @override
+  State<AssetDetailsScreen> createState() =>
+      _AssetDetailsScreenState();
+}
+
+class _AssetDetailsScreenState
+    extends State<AssetDetailsScreen> {
+
+  late Future<List<Map<String, dynamic>>> _historyFuture;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _historyFuture = context
+        .read<AssetProvider>()
+        .getMaintenanceHistory(widget.assetId);
+  }
+
+  void _refreshHistory() {
+    setState(() {
+      _historyFuture = context
+          .read<AssetProvider>()
+          .getMaintenanceHistory(widget.assetId);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AssetProvider>();
-    final asset = provider.byId(assetId);
+    final asset = provider.byId(widget.assetId);
 
     if (asset == null) {
       return Scaffold(
@@ -27,11 +56,8 @@ class AssetDetailsScreen extends StatelessWidget {
     }
 
     return Scaffold(
-      backgroundColor: _background,
       appBar: AppBar(
         title: Text(asset.code),
-        backgroundColor: _navy,
-        foregroundColor: Colors.white,
         actions: [
           IconButton(
             icon: const Icon(Icons.edit),
@@ -51,7 +77,7 @@ class AssetDetailsScreen extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         children: [
           Card(
-            color: Colors.white,
+            color: Theme.of(context).cardColor,
             elevation: 0,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Padding(
@@ -84,18 +110,27 @@ class AssetDetailsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
-          const SizedBox(height: 24),
-
-          const Text(
-            'Maintenance History',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Maintenance History',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: _refreshHistory,
+                icon: const Icon(Icons.refresh),
+                tooltip: 'Refresh maintenance history',
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           FutureBuilder<List<Map<String, dynamic>>>(
-            future: provider.getMaintenanceHistory(asset.id),
+            future: _historyFuture,
             builder: (context, snapshot) {
               if (snapshot.connectionState ==
                   ConnectionState.waiting) {
@@ -195,7 +230,9 @@ class AssetDetailsScreen extends StatelessWidget {
             SizedBox(
               width: 110,
               child: Text(label,
-                  style: const TextStyle(color: Color(0xFF4A5A75))),
+                style: TextStyle(
+                  color: ReportingTheme.textSecondary,
+                ),),
             ),
             Expanded(
               child: Text(value,

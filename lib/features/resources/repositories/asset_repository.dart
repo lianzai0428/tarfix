@@ -9,7 +9,7 @@ class AssetRepository {
 
   Future<List<AssetCategory>> getCategories() async {
     try {
-      final rows = await _supabase.from('asset_categories').select().order('name');
+      final rows = await _supabase.from('asset_categories').select().order('name', ascending: true);
       final db = await LocalDatabase().database;
       final batch = db.batch();
       batch.delete('resource_asset_categories');
@@ -31,7 +31,7 @@ class AssetRepository {
     try {
       var query = _supabase.from('assets').select().eq('is_deleted', false);
       if (locationId != null) query = query.eq('location_id', locationId);
-      final rows = await query.order('asset_code');
+      final rows = await query.order('asset_code', ascending: true);
       final db = await LocalDatabase().database;
       final batch = db.batch();
       if (locationId == null) {
@@ -75,7 +75,11 @@ class AssetRepository {
 
   /// Explicit update only. Reports/work orders never call this automatically
   /// (Asset Independence rule).
-  Future<void> updateAsset(String id, Map<String, dynamic> changes) async {
+  Future<void> updateAsset(String id, Map<String, dynamic> changes,
+  ) async {
+    if (changes['lifecycle_status'] == 'retired') {
+      changes['is_deleted'] = true;
+    }
     await _supabase.from('assets').update(changes).eq('asset_id', id);
   }
 
@@ -130,7 +134,8 @@ class AssetRepository {
     final rows = await _supabase
         .from(table)
         .select()
-        .order(table == 'campuses' ? 'campus_name' : 'name');
+        .order(table == 'campuses' ? 'campus_name' : 'name', ascending: true,);
+
 
     return List<Map<String, dynamic>>.from(rows);
   }

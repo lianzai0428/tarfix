@@ -213,6 +213,25 @@ class ReportLifecycleRepository {
         issue_categories(name)
       ''')
         .order('reported_at', ascending: false);
+    final locations = await _supabase
+        .from('locations')
+        .select('location_id, parent_location_id, name');
+    final locationMap = {
+      for (final location in locations)
+        location['location_id'] as String: location,
+    };
+    for (final report in response) {
+      final names = <String>[];
+      final visited = <String>{};
+      String? id = report['location_id'] as String?;
+      while (id != null && visited.add(id)) {
+        final location = locationMap[id];
+        if (location == null) break;
+        names.insert(0, location['name'] as String);
+        id = location['parent_location_id'] as String?;
+      }
+      report['location_path'] = names.join(' > ');
+    }
 
     return response;
   }
