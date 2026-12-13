@@ -9,9 +9,6 @@ import '../../reporting/widgets/reporting_ui.dart';
 import 'category_management_screen.dart';
 
 
-
-/// Admin screen: search, filter by category and browse assets.
-/// Creates its own [AssetProvider] unless one is passed in (used by the preview).
 class AssetsListScreen extends StatelessWidget {
   final AssetProvider? provider;
   final void Function(Asset asset)? onOpenAsset;

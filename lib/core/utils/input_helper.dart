@@ -17,5 +17,5 @@ class InputHelper {
   static bool containsPhrase(String text, String phrase) {
     return phrase.isNotEmpty &&
         ' $text '.contains(' $phrase ');
-  }   //add space around for exact text matching to avoid partial match
+  }
 }

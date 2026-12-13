@@ -1,4 +1,4 @@
-//enhanced enum types for supabase-app dart side conversion
+
 enum WorkOrderStatus {
   pending('pending'),
   assigned('assigned'),

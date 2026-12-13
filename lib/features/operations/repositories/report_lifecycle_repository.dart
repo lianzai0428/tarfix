@@ -6,14 +6,12 @@ import '../../../core/utils/auth_helper.dart';
 import '../../../core/utils/input_helper.dart';
 import 'work_order_repository.dart';
 
-//admin side report control lifecycle
 class ReportLifecycleRepository {
   final _supabase = SupabaseConfig.client;
   final _workOrderRepository = WorkOrderRepository();
   final _reportHistoryRepository = ReportStatusHistoryRepository();
   final _notificationRepository = NotificationRepository();
 
-  //helper function to validate valid state transitions
   Future<void> _transitionReport({
     required String reportId,
     required MaintenanceReportStatus newStatus,
@@ -22,7 +20,6 @@ class ReportLifecycleRepository {
     final adminId = await AuthHelper.requireAdmin();
     final transitionNote = InputHelper.nullIfEmpty(note);
 
-    // Retrieve report
     final report = await _supabase
         .from('maintenance_reports')
         .select('report_code, reporter_id, current_status')
@@ -40,9 +37,7 @@ class ReportLifecycleRepository {
     final reporterId = report['reporter_id'] as String;
     final reportCode = report['report_code'] as String;
 
-    // Retrieve historical and active WorkOrders
-    final orders =
-    await _workOrderRepository.fetchSourceWorkOrders(
+    final orders = await _workOrderRepository.fetchSourceWorkOrders(
       reportId: reportId,
     );
 
@@ -55,7 +50,6 @@ class ReportLifecycleRepository {
     late final String notificationTitle;
     late final String notificationMessage;
 
-    // Validate requested transition
     switch (newStatus) {
       case MaintenanceReportStatus.rejected:
         if (oldStatus != MaintenanceReportStatus.pending ||
@@ -110,13 +104,11 @@ class ReportLifecycleRepository {
         throw Exception('Unsupported report transition');
     }
 
-    // Require reason except for official closure
     if (newStatus != MaintenanceReportStatus.closed &&
         transitionNote == null) {
       throw Exception('Reason is required');
     }
 
-    // Update report
     final updated = await _supabase
         .from('maintenance_reports')
         .update({
@@ -135,7 +127,6 @@ class ReportLifecycleRepository {
       );
     }
 
-    // Record report status history
     await _reportHistoryRepository.recordHistory(
       reportId: reportId,
       oldStatus: oldStatus,
@@ -144,7 +135,6 @@ class ReportLifecycleRepository {
       note: transitionNote ?? 'Report officially closed',
     );
 
-    // Notify Reporter
     await _notificationRepository.createNotification(
       userId: reporterId,
       reportId: reportId,
@@ -204,7 +194,7 @@ class ReportLifecycleRepository {
     await AuthHelper.requireAdmin();
 
     final response = await _supabase
-        .from('maintenance_reports')  //join with fk and fetch from, not flat struct
+        .from('maintenance_reports')
         .select('''
         *,
         user_profiles(full_name),  

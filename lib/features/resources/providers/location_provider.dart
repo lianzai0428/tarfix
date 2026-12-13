@@ -3,7 +3,6 @@ import '../models/campus.dart';
 import '../models/location.dart';
 import '../repositories/location_repository.dart';
 
-/// State for the location screens: campus > building > floor > room.
 class LocationProvider extends ChangeNotifier {
   final LocationRepository _repository;
 
@@ -11,9 +10,9 @@ class LocationProvider extends ChangeNotifier {
       : _repository = repository ?? LocationRepository();
 
   List<Campus> campuses = [];
-  List<Location> _all = []; // every location of the selected campus
+  List<Location> _all = [];
   Campus? selectedCampus;
-  Location? current; // null = top level (buildings)
+  Location? current;
   bool isLoading = false;
   String? error;
 
@@ -43,11 +42,9 @@ class LocationProvider extends ChangeNotifier {
     });
   }
 
-  /// Locations directly under [current] (or the buildings at top level).
   List<Location> get children =>
       _all.where((l) => l.parentId == current?.id).toList();
 
-  /// Path from the campus down to [current], for the breadcrumb.
   List<Location> get breadcrumb {
     final path = <Location>[];
     var node = current;
@@ -61,7 +58,6 @@ class LocationProvider extends ChangeNotifier {
     return path;
   }
 
-  /// The type a new child should have, or null if [current] is a room.
   String? get childType {
     switch (current?.type) {
       case null:
@@ -80,7 +76,6 @@ class LocationProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Go up one level. Returns false when already at the top.
   bool goUp() {
     if (current == null) return false;
     final parentId = current!.parentId;
@@ -106,7 +101,6 @@ class LocationProvider extends ChangeNotifier {
   Future<bool> rename(Location location, String name) =>
       _write(() => _repository.updateLocation(location.id, name: name.trim()));
 
-  /// Soft delete: set inactive, never remove.
   Future<bool> setActive(Location location, bool active) => _write(() =>
       _repository.updateLocation(location.id,
           status: active ? 'active' : 'inactive'));
@@ -124,7 +118,6 @@ class LocationProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Runs a write, then reloads. Returns false and sets [error] on failure.
   Future<bool> _write(Future<void> Function() action) async {
     error = null;
     try {

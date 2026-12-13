@@ -4,8 +4,6 @@ import '../../../core/database/supabase_config.dart';
 import '../models/campus.dart';
 import '../models/location.dart';
 
-/// Supabase is authoritative. SQLite is a read cache used when offline.
-/// Writes are never queued here: they succeed on Supabase or throw.
 class LocationRepository {
   final _supabase = SupabaseConfig.client;
 
@@ -28,7 +26,6 @@ class LocationRepository {
     }
   }
 
-  /// All locations of one campus (build the tree in the provider).
   Future<List<Location>> getLocations(String campusId) async {
     try {
       final rows = await _supabase
@@ -53,7 +50,6 @@ class LocationRepository {
     }
   }
 
-  /// Every active location of every campus (for pickers such as the asset form).
   Future<List<Location>> getAllLocations() async {
     try {
       final rows = await _supabase
@@ -82,7 +78,6 @@ class LocationRepository {
     }
   }
 
-  /// Throws on failure (RLS, trigger or network) so the UI can show the real error.
   Future<void> addLocation({
     required String campusId,
     String? parentId,
@@ -98,7 +93,6 @@ class LocationRepository {
     });
   }
 
-  /// Building has no parent, floor sits under a building, room under a floor.
   Future<void> _validateParent(String type, String? parentId) async {
     if (type == 'building') {
       if (parentId != null) throw ArgumentError('A building has no parent');

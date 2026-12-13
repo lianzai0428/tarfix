@@ -5,7 +5,6 @@ import 'package:tarfix/features/reporting/providers/reporting_provider.dart';
 import 'package:tarfix/features/reporting/screens/report_detail_screen.dart';
 import 'package:tarfix/features/reporting/widgets/reporting_ui.dart';
 
-// Polished personal notification inbox with offline SQLite fallback and dynamic theming.
 class NotificationsScreen extends StatefulWidget {
   final String userId;
 

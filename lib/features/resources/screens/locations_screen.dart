@@ -4,9 +4,6 @@ import 'package:tarfix/features/resources/models/location.dart';
 import 'package:tarfix/features/resources/providers/location_provider.dart';
 import '../../reporting/widgets/reporting_ui.dart';
 
-
-/// Admin screen: browse Campus > Building > Floor > Room, add, rename, (de)activate.
-/// Creates its own [LocationProvider] unless one is passed in (used by the preview).
 class LocationsScreen extends StatelessWidget {
   final LocationProvider? provider;
 

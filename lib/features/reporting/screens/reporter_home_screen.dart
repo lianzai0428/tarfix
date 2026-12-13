@@ -17,7 +17,6 @@ import 'package:tarfix/features/reporting/widgets/reporting_ui.dart';
 
 import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart';
-// Polished main dashboard for Reporters with Dark/Light mode and text scaling support.
 class ReporterHomeScreen extends StatefulWidget {
   final String? reporterId;
   final VoidCallback? onSignOut;

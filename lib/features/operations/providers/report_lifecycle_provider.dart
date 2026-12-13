@@ -22,7 +22,6 @@ class ReportLifecycleProvider extends ChangeNotifier {
 
   bool _disposed = false;
 
-  //filters and queries
   String _searchQuery = '';
 
   MaintenanceReportStatus? _statusFilter;
@@ -33,7 +32,6 @@ class ReportLifecycleProvider extends ChangeNotifier {
 
   String _sortBy = 'newest';
 
-  //GETTERS
   List<Map<String, dynamic>> get reports => List.unmodifiable(_reports);
 
   bool get isLoading => _isLoading;
@@ -85,7 +83,6 @@ class ReportLifecycleProvider extends ChangeNotifier {
     as String? ?? '';
   }
 
-  //SETTERS
   void setSearchQuery(String value) {
     _searchQuery = value;
     _notify();
@@ -298,7 +295,7 @@ class ReportLifecycleProvider extends ChangeNotifier {
 
   List<Map<String, dynamic>> reportsNeedingWorkOrder(
       List<WorkOrder> orders,
-  ) {   // checking as report with or without workorder can still be pending
+  ) {
     final result = _reports.where((report) {
       final status = report['current_status'];
 
@@ -316,7 +313,7 @@ class ReportLifecycleProvider extends ChangeNotifier {
       }
 
       if (status == MaintenanceReportStatus.inProgress.value) {
-        return relatedOrders.any((order) {  //true if any cancelled
+        return relatedOrders.any((order) {
           return order.status.value == 'cancelled';
         });
       }

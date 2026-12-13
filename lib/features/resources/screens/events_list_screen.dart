@@ -9,7 +9,6 @@ import '../../reporting/widgets/reporting_ui.dart';
 
 
 
-/// (text colour, background colour) for an event status chip.
 (Color, Color) eventStatusColors(String status) {
   switch (status) {
     case 'ongoing':
@@ -26,7 +25,6 @@ import '../../reporting/widgets/reporting_ui.dart';
 String eventStatusLabel(String status) =>
     status.isEmpty ? status : status[0].toUpperCase() + status.substring(1);
 
-/// Admin screen: browse maintenance events, filter by status, create new ones.
 class EventsListScreen extends StatelessWidget {
   final EventProvider? provider;
 

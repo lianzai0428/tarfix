@@ -40,7 +40,6 @@ class WorkOrderProvider extends ChangeNotifier {
   bool _overdueOnly = false;
   String _sortBy = 'newest';
 
-  // GETTERS
 
   List<WorkOrder> get orders => List.unmodifiable(_orders);
 
@@ -60,7 +59,6 @@ class WorkOrderProvider extends ChangeNotifier {
   bool get overdueOnly => _overdueOnly;
   String get sortBy => _sortBy;
 
-  // SOURCE INFORMATION
 
   Map<String, dynamic>? _sourceOf(WorkOrder order) {
     return _sourceDetails[order.workOrderId]?[
@@ -122,7 +120,6 @@ class WorkOrderProvider extends ChangeNotifier {
     return result;
   }
 
-  // SEARCHING, FILTERING AND SORTING
 
   List<WorkOrder> get filteredOrders {
     final query = _searchQuery.trim().toLowerCase();
@@ -184,7 +181,6 @@ class WorkOrderProvider extends ChangeNotifier {
     return result;
   }
 
-  // FILTER SETTERS
 
   void setSearchQuery(String value) {
     _searchQuery = value;
@@ -239,7 +235,6 @@ class WorkOrderProvider extends ChangeNotifier {
     _notify();
   }
 
-  // DASHBOARD STATISTICS
 
   int get totalCount => _orders.length;
 
@@ -269,7 +264,6 @@ class WorkOrderProvider extends ChangeNotifier {
     return null;
   }
 
-  // DATA RETRIEVAL
 
   Future<void> _retrieveOrders({bool allowCache = true}) async {
     List<WorkOrder> result;
@@ -376,7 +370,6 @@ class WorkOrderProvider extends ChangeNotifier {
     }
   }
 
-  // WORKORDER OPERATIONS
 
   Future<bool> createWorkOrder({
     String? reportId,

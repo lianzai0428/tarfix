@@ -4,7 +4,6 @@ import 'package:tarfix/features/reporting/models/reporting_models.dart';
 import 'package:tarfix/features/reporting/providers/reporting_provider.dart';
 import 'package:tarfix/features/reporting/widgets/reporting_ui.dart';
 
-// Polished form screen for creating, editing a pending report, or resuming a local draft.
 class CreateReportScreen extends StatefulWidget {
   final String reporterId;
   final ReportDraft? initialDraft;

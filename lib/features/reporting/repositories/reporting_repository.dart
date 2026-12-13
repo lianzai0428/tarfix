@@ -6,7 +6,6 @@ import 'package:tarfix/core/database/local_database.dart';
 import 'package:tarfix/core/database/supabase_config.dart';
 import 'package:tarfix/features/reporting/models/reporting_models.dart';
 
-// Coordinates offline-first SQLite caching (shared LocalDatabase) and Supabase sync for M1.
 class ReportingRepository {
   final SupabaseClient _supabase;
   final Uuid _uuid;
@@ -22,7 +21,6 @@ class ReportingRepository {
     return _supabase.auth.currentUser?.id ?? '';
   }
 
-  // Refresh lookup tables from Supabase and fall back to per-user SQLite cache if offline.
   Future<void> syncLookupData({String? userId}) async {
     final uid = _resolveUserId(userId);
     if (uid.isEmpty) return;
@@ -99,7 +97,6 @@ class ReportingRepository {
         }
       });
     } catch (_) {
-      // Keep existing local SQLite lookup cache when network is unavailable.
     }
   }
 
@@ -142,7 +139,6 @@ class ReportingRepository {
     return rows.map(AssetItem.fromMap).toList();
   }
 
-  // Retrieve all non-deleted cached assets for global browsing and search.
   Future<List<AssetItem>> getAllActiveAssets({String? userId}) async {
     final uid = _resolveUserId(userId);
     final db = await LocalDatabase().database;
@@ -155,8 +151,6 @@ class ReportingRepository {
     return rows.map(AssetItem.fromMap).toList();
   }
 
-  // Check whether any WorkOrder already exists for a report.
-  // Unsynced local creations cannot have remote WorkOrders yet.
   Future<bool> hasWorkOrderForReport(
       String reportId, {
         String? syncStatus,
@@ -171,12 +165,10 @@ class ReportingRepository {
           .limit(1);
       return (rows as List).isNotEmpty;
     } catch (_) {
-      // Allow local flow when offline; remote sync will re-verify when online.
       return false;
     }
   }
 
-  // Generate a unique human-readable report code (e.g., RPT-20261210-A1B2).
   String _generateReportCode(DateTime now) {
     final datePart = DateFormat('yyyyMMdd').format(now.toUtc());
     final suffix = _uuid.v4().substring(0, 4).toUpperCase();
@@ -205,7 +197,6 @@ class ReportingRepository {
     return rows.map(MaintenanceReport.fromMap).toList();
   }
 
-  // Save report to SQLite immediately and attempt remote sync to Supabase.
   Future<MaintenanceReport> submitReport({
     required String reporterId,
     required String locationId,
@@ -235,7 +226,6 @@ class ReportingRepository {
 
     final db = await LocalDatabase().database;
 
-    // 1. Persist locally first for offline resilience.
     final initialHistory = ReportStatusHistoryItem(
       historyId: reportId,
       reportId: reportId,
@@ -265,7 +255,6 @@ class ReportingRepository {
     );
   }
 
-  // Edit an existing report only while it is pending and has no WorkOrder.
   Future<MaintenanceReport> updatePendingReport({
     required MaintenanceReport existingReport,
     required String userId,
@@ -311,7 +300,6 @@ class ReportingRepository {
 
     final db = await LocalDatabase().database;
 
-    // 1. Update local SQLite cache first.
     await db.update(
       'cached_reports',
       {
@@ -333,7 +321,6 @@ class ReportingRepository {
     );
   }
 
-  // Push pending local mutations and pull latest remote reports into SQLite.
   Future<List<MaintenanceReport>> syncAndGetReports(
       String reporterId, {void Function(String, String)? onConflict, bool pushPending = true,
   }) async {
@@ -376,13 +363,12 @@ class ReportingRepository {
         }
       });
     } catch (_) {
-      // Fall back to local SQLite records when offline.
+
     }
 
     return _getLocalReportsByUser(reporterId);
   }
 
-  //history synchronization helper
   Future<void> _pushQueuedStatusHistory(
       Database db,
       MaintenanceReport report,
@@ -415,8 +401,7 @@ class ReportingRepository {
     );
   }
 
-  // Upload queued offline creations, content edits, and status updates to Supabase.
-  //
+
   Future<void> _pushUnsyncedReports(
       String reporterId, {
         void Function(String, String)? onConflict,
@@ -623,12 +608,11 @@ class ReportingRepository {
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
       } catch (_) {
-        // Preserve queued changes for the next sync attempt.
+
       }
     }
   }
 
-  // Cancel a 'pending' report (without a WorkOrder) or reopen a 'resolved' report.
   Future<void> transitionReportStatus({
     required MaintenanceReport report,
     required String targetStatus, // 'cancelled' or 'reopened'
@@ -665,7 +649,6 @@ class ReportingRepository {
 
     final db = await LocalDatabase().database;
 
-    // 1. Update local SQLite state and audit log first.
     await db.transaction((txn) async {
       await txn.update(
         'cached_reports',
@@ -691,7 +674,6 @@ class ReportingRepository {
 
   }
 
-  // Fetch reporter-facing status timeline for a specific report.
   Future<List<ReportStatusHistoryItem>> getReportStatusHistory(
       String reportId, {
         String? userId,
@@ -757,7 +739,6 @@ class ReportingRepository {
     }
   }
 
-  // --- Local Drafts (report_drafts) ---
 
   Future<void> saveDraft(ReportDraft draft) async {
     final db = await LocalDatabase().database;
@@ -788,7 +769,6 @@ class ReportingRepository {
     );
   }
 
-  // --- Notifications Cache (cached_notifications) ---
 
   Future<List<NotificationItem>> syncAndGetNotifications(String userId) async {
     final db = await LocalDatabase().database;
@@ -850,11 +830,10 @@ class ReportingRepository {
           .eq('notification_id', notificationId)
           .eq('user_id', userId);
     } catch (_) {
-      // Local read state is already saved; remote sync will refresh later.
+
     }
   }
 
-  // --- Read-Only Announcements (M3 Interface Contract) ---
 
   Future<List<AnnouncementItem>> syncAndGetAnnouncements(String userId) async {
     final db = await LocalDatabase().database;
@@ -869,7 +848,6 @@ class ReportingRepository {
             .maybeSingle();
         userCampusId = profile?['campus_id'] as String?;
       } catch (_) {
-        // Continue without campus filter if profile lookup fails.
       }
 
       final remoteRaw = await _supabase
@@ -881,7 +859,6 @@ class ReportingRepository {
           .map((e) => AnnouncementItem.fromMap(Map<String, dynamic>.from(e)))
           .toList();
 
-      // Filter announcements relevant to Reporters (all, reporter role, or user's campus).
       final relevantItems = allItems.where((a) {
         final type = a.targetType.toLowerCase();
         final target = (a.targetId ?? '').toLowerCase();
@@ -921,7 +898,6 @@ class ReportingRepository {
     }
   }
 
-  // --- Read-Only Maintenance Events (M2 Interface Contract) ---
 
   Future<List<MaintenanceEventItem>> syncAndGetMaintenanceEvents(
       String userId,

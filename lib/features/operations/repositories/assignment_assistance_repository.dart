@@ -12,26 +12,25 @@ class AssignmentAssistanceRepository {
   final _supabase = SupabaseConfig.client;
   final _workOrderRepository = WorkOrderRepository();
 
-  //helper method
+
   int _compareCandidates(
       TechnicianCandidate a,
       TechnicianCandidate b,
-      ) { // -1 means a comes first
-    //priority:
-    // First: specialization matching
+      ) {
+
     if (a.specializationMatch != b.specializationMatch) {
       return a.specializationMatch ? -1 : 1;
     }
-    // Second: campus matching
+
     if (a.campusMatch != b.campusMatch) {
       return a.campusMatch ? -1 : 1;
     }
-    // Third: lowest weighted workload
+
     final workloadComparison = a.workloadScore.compareTo(b.workloadScore);
-    if (workloadComparison != 0) {  //negative means a less workload, vice versa
+    if (workloadComparison != 0) {
       return workloadComparison;
     }
-    // Fourth: alphabetical order
+
     final nameComparison = a.fullName
         .toLowerCase()
         .compareTo(b.fullName.toLowerCase());
@@ -39,13 +38,11 @@ class AssignmentAssistanceRepository {
     if (nameComparison != 0) {
       return nameComparison;
     }
-    // last: technician Id
+
     return a.technician.technicianId.compareTo(
       b.technician.technicianId,
     );
   }
-
-  //helper methods
   bool _matchesSpecialization(
       String specialization,
       String category,
@@ -55,19 +52,14 @@ class AssignmentAssistanceRepository {
   ) {
     final normalizedSpecialization = InputHelper.normalize(specialization);
 
-    // Admin-selected specializations take precedence
     if (preferredSpecializations != null) {
       return preferredSpecializations.any(
          (value) => InputHelper.normalize(value) == normalizedSpecialization,
       );
     }
-
-    // Combine available maintenance information
     final sourceText = InputHelper.normalize(
       '$category $sourceTitle $instructions',
     );
-
-    // Ignore generic words that do not identify specialization
     const ignoredWords = {
       'maintenance',
       'general',
@@ -79,12 +71,8 @@ class AssignmentAssistanceRepository {
       'the',
       'of',
     };
-
-    final keywords = normalizedSpecialization
-        .split(' ')
-        .where(     // only kept split words more than 2 char and not generic
-          (word) => word.length > 2 && !ignoredWords.contains(word),
-        );
+    final keywords = normalizedSpecialization.split(' ')
+        .where((word) => word.length > 2 && !ignoredWords.contains(word),);
 
     return keywords.any(
       (keyword) => InputHelper.containsPhrase(sourceText, keyword),
@@ -111,11 +99,10 @@ class AssignmentAssistanceRepository {
       );
     }
 
-    late final String category; //can be null before assigned
+    late final String category;
     late final String sourceTitle;
     late final String locationId;
 
-    // Retrieve report category and location
     if (order.reportId != null) {
       final report = await _supabase
           .from('maintenance_reports')
@@ -137,7 +124,6 @@ class AssignmentAssistanceRepository {
       sourceTitle = report['title'] as String;
     }
 
-    // Retrieve event category and location
     else if (order.eventId != null) {
       final event = await _supabase
           .from('maintenance_events')
@@ -152,7 +138,6 @@ class AssignmentAssistanceRepository {
       throw Exception('Invalid WorkOrder source');
     }
 
-    // Retrieve affected campus
     final location = await _supabase
         .from('locations')
         .select('campus_id')
@@ -161,14 +146,12 @@ class AssignmentAssistanceRepository {
 
     final campusId = location['campus_id'] as String;
 
-    // Retrieve Technicians and their profiles
     final technicianRows = await _supabase
         .from('technicians')
         .select(
           '*, user_profiles!inner(full_name, campus_id, app_role)',
-        ); //inner join thru userid
+        );
 
-    // Retrieve current WorkOrders
     final allOrders = await _workOrderRepository.fetchWorkOrders();
 
     final candidates = <TechnicianCandidate>[];
@@ -177,26 +160,20 @@ class AssignmentAssistanceRepository {
       final technician = Technician.fromJson(row);
 
       final profile = row['user_profiles'] as Map<String, dynamic>;
-
-      // Exclude inactive Technicians
       if (!technician.isActive) {
         continue;
       }
-      // Exclude invalid accounts
       if (profile['app_role'] != 'technician') {
         continue;
       }
-      // Exclude currently assigned Technician
       if (technician.technicianId == order.technicianId) {
         continue;
       }
-
       final technicianCampusId = profile['campus_id'] as String?;
 
       int normalJobCount = 0;
       int highJobCount = 0;
 
-      // Calculate Technician workload
       for (final job in allOrders) {
         if (job.technicianId != technician.technicianId) {
           continue;
@@ -234,7 +211,6 @@ class AssignmentAssistanceRepository {
       );
     }
 
-    // Rank candidates
     candidates.sort(_compareCandidates);
 
     return candidates;

@@ -6,7 +6,6 @@ import 'package:tarfix/features/reporting/providers/reporting_provider.dart';
 import 'package:tarfix/features/reporting/screens/create_report_screen.dart';
 import 'package:tarfix/features/reporting/widgets/reporting_ui.dart';
 
-// Polished report detail view with Dark/Light mode, High Contrast, and vertical status timeline.
 class ReportDetailScreen extends StatefulWidget {
   final String reportId;
   final String userId;

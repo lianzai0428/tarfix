@@ -26,7 +26,6 @@ class AssetRepository {
     }
   }
 
-  /// Non-deleted assets, optionally for one location.
   Future<List<Asset>> getAssets({String? locationId}) async {
     try {
       var query = _supabase.from('assets').select().eq('is_deleted', false);
@@ -73,8 +72,6 @@ class AssetRepository {
     });
   }
 
-  /// Explicit update only. Reports/work orders never call this automatically
-  /// (Asset Independence rule).
   Future<void> updateAsset(String id, Map<String, dynamic> changes,
   ) async {
     if (changes['lifecycle_status'] == 'retired') {
@@ -83,7 +80,6 @@ class AssetRepository {
     await _supabase.from('assets').update(changes).eq('asset_id', id);
   }
 
-  /// Soft delete: flag instead of removing, so report history stays intact.
   Future<void> retireAsset(String id) async {
     await _supabase.from('assets').update({
       'lifecycle_status': 'retired',
@@ -94,8 +90,6 @@ class AssetRepository {
   Map<String, dynamic> _toLocalRow(Asset a) =>
       {...a.toJson(), 'is_deleted': a.isDeleted ? 1 : 0};
 
-
-  //M3: extra integration features:
 
   Future<List<Map<String, dynamic>>> getMaintenanceHistory(
       String assetId,

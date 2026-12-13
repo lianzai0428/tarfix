@@ -5,7 +5,6 @@ import 'package:tarfix/features/reporting/providers/reporting_provider.dart';
 import 'package:tarfix/features/reporting/screens/create_report_screen.dart';
 import 'package:tarfix/features/reporting/widgets/reporting_ui.dart';
 
-// Polished hierarchical campus location browser (Building -> Floor -> Room) and global asset search.
 class LocationAssetBrowserScreen extends StatefulWidget {
   final String userId;
 

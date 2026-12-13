@@ -258,7 +258,7 @@ class ReportDetailsScreen extends StatelessWidget {
                 onPressed: workOrders.loadWorkOrders,
               ),
             )
-          else ...[    //spread operator unpack each widget
+          else ...[
               if (relatedOrders.isEmpty)
                 const Text('No WorkOrders created yet'),
               for (final order in relatedOrders)

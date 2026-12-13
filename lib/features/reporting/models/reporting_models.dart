@@ -1,4 +1,3 @@
-// Data models for the Reporting module (M1), aligned with Supabase and SQLite schemas.
 
 class IssueCategoryItem {
   final String issueCategoryId;
@@ -33,8 +32,8 @@ class LocationItem {
   final String campusId;
   final String? parentLocationId;
   final String name;
-  final String locationType; // 'building' | 'floor' | 'room'
-  final String status; // 'active' | 'inactive'
+  final String locationType;
+  final String status;
 
   LocationItem({
     required this.locationId,
@@ -204,7 +203,6 @@ class MaintenanceReport {
     };
   }
 
-  // Row formatted for local SQLite storage
   Map<String, dynamic> toSqliteMap() {
     return {
       'report_id': reportId,
@@ -373,7 +371,7 @@ class AnnouncementItem {
   final String message;
   final String category;
   final String? eventId;
-  final String targetType; // 'all' | 'campus' | 'role'
+  final String targetType;
   final String? targetId;
   final DateTime publishedAt;
   final String createdBy;
@@ -427,7 +425,7 @@ class MaintenanceEventItem {
   final String locationId;
   final DateTime startAt;
   final DateTime endAt;
-  final String status; // 'scheduled' | 'ongoing' | 'ended' | 'cancelled'
+  final String status;
   final String createdBy;
 
   MaintenanceEventItem({

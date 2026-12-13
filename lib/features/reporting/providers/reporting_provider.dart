@@ -5,7 +5,7 @@ import 'package:tarfix/features/reporting/repositories/reporting_repository.dart
 import 'package:tarfix/features/reporting/widgets/reporting_ui.dart';
 import 'package:tarfix/features/resources/repositories/location_repository.dart';
 
-// Helper container holding resolved Building -> Floor -> Room IDs for a location.
+
 class ResolvedLocationHierarchy {
   final String? buildingId;
   final String? floorId;
@@ -19,7 +19,6 @@ class ResolvedLocationHierarchy {
   });
 }
 
-// State management for the Reporting module (M1): reports, drafts, hierarchy, assets, notifications, and campus updates.
 class ReportingProvider extends ChangeNotifier {
   final ReportingRepository _repository;
   final Uuid _uuid;
@@ -138,7 +137,7 @@ class ReportingProvider extends ChangeNotifier {
         for (final c in campuses) c.id: c.name,
       };
     } catch (_) {
-      // Retain existing campus names if loading fails.
+
     }
   }
 
@@ -147,7 +146,6 @@ class ReportingProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Initial load for a logged-in reporter.
   Future<void> initialize(String reporterId) async {
     _isLoading = true;
     _errorMessage = null;
@@ -179,7 +177,6 @@ class ReportingProvider extends ChangeNotifier {
     }
   }
 
-  // Push pending offline mutations and pull latest remote records.
   Future<void> refreshReports(String reporterId) async {
     _isLoading = true;
     _errorMessage = null;
@@ -210,7 +207,6 @@ class ReportingProvider extends ChangeNotifier {
     }
   }
 
-  // Refresh campus announcements and scheduled maintenance events only.
   Future<void> loadCampusUpdates(String userId) async {
     _isLoading = true;
     _errorMessage = null;
@@ -236,7 +232,6 @@ class ReportingProvider extends ChangeNotifier {
     return null;
   }
 
-  // --- Hierarchical Location Helpers (Building -> Floor -> Room) ---
 
   List<LocationItem> getBuildingLocations() {
     final buildings = _locations
@@ -279,7 +274,6 @@ class ReportingProvider extends ChangeNotifier {
     return null;
   }
 
-  // Build human-readable spatial path (e.g., "Block A > Floor 1 > Room B101").
   String resolveLocationPath(String? locationId, {String? fallbackName}) {
     if (locationId == null || locationId.isEmpty) {
       return fallbackName ?? 'Location recorded';
@@ -292,7 +286,6 @@ class ReportingProvider extends ChangeNotifier {
     return chain.map((l) => l.name).join(' > ');
   }
 
-  // Resolve any leaf or intermediate locationId back into Building / Floor / Room dropdown IDs.
   ResolvedLocationHierarchy resolveLocationHierarchy(String? locationId) {
     if (locationId == null || locationId.isEmpty) {
       return const ResolvedLocationHierarchy();
@@ -366,7 +359,6 @@ class ReportingProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Check if a pending report is locked by an existing WorkOrder.
   Future<void> checkWorkOrderLock(MaintenanceReport report) async {
     if (report.currentStatus != 'pending') {
       _workOrderLockCache[report.reportId] = false;
@@ -389,7 +381,6 @@ class ReportingProvider extends ChangeNotifier {
     }
   }
 
-  // Returns the saved MaintenanceReport so the UI can inspect syncStatus strictly.
   Future<MaintenanceReport?> submitReport({
     required String reporterId,
     required String locationId,
@@ -432,7 +423,6 @@ class ReportingProvider extends ChangeNotifier {
     }
   }
 
-  // Edit an existing pending report before any WorkOrder is created.
   Future<MaintenanceReport?> updatePendingReport({
     required MaintenanceReport existingReport,
     required String userId,
@@ -565,7 +555,6 @@ class ReportingProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // --- Draft Management ---
 
   Future<void> loadDrafts(String userId) async {
     try {
@@ -619,7 +608,6 @@ class ReportingProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // --- Notifications ---
 
   Future<void> loadNotifications(String userId) async {
     _isLoading = true;

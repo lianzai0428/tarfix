@@ -27,7 +27,6 @@ class TechnicianProvider extends ChangeNotifier {
 
   bool _disposed = false;
 
-  //query and filters
   String _searchQuery = '';
 
   EmploymentType? _employmentFilter;
@@ -35,7 +34,6 @@ class TechnicianProvider extends ChangeNotifier {
   String? _specializationFilter;
   String? _campusFilter;
 
-  //GETTERS
   String get searchQuery => _searchQuery;
   EmploymentType? get employmentFilter => _employmentFilter;
   bool? get activeFilter => _activeFilter;

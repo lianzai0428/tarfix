@@ -19,12 +19,9 @@ class NotificationProvider extends ChangeNotifier {
 
   bool _disposed = false;
 
-  // queries and filters
   String _searchQuery = '';
 
   bool? _readFilter;
-
-  //GETTERS
 
   List<AppNotification> get notifications => List.unmodifiable(_notifications);
 
@@ -66,7 +63,6 @@ class NotificationProvider extends ChangeNotifier {
     }).toList();
   }
 
-  //SETTERS
   void setSearchQuery(String value) {
     _searchQuery = value;
     _notify();
@@ -146,7 +142,6 @@ class NotificationProvider extends ChangeNotifier {
 
   Future<bool> _runAction(
       Future<void> Function(String userId) action,
-      // wrapper function accepts current userid
   ) async {
     if (_isLoading || _isSaving || _disposed) {
       return false;
