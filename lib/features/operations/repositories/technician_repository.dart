@@ -60,7 +60,7 @@ class TechnicianRepository {
         .toList();
   }
 
-  Future<Map<String, Map<String, dynamic>>>  //map of user_id string key to maps
+  Future<Map<String, Map<String, dynamic>>>
   fetchTechnicianProfiles(List<String> userIds) async {
     await AuthHelper.requireAdmin();
     if (userIds.isEmpty) {
@@ -77,7 +77,6 @@ class TechnicianRepository {
     };
   }
 
-  //helper method
   void _validateTechnicianDetails({
     required String specialization,
     required EmploymentType employmentType,
@@ -103,7 +102,6 @@ class TechnicianRepository {
     }
   }
 
-  //helper method
   Future<void> _validateCampus(String? campusId) async {
     if (campusId == null) {
       return;

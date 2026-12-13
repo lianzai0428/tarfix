@@ -6,7 +6,6 @@ import '../repositories/asset_repository.dart';
 import '../repositories/location_repository.dart';
 import '../models/campus.dart';
 
-/// State for the asset list, filters and asset actions.
 class AssetProvider extends ChangeNotifier {
   final AssetRepository _repository;
   final LocationRepository _locationRepository;
@@ -23,11 +22,10 @@ class AssetProvider extends ChangeNotifier {
   List<Location> _allLocations = [];
   List<Campus> _campuses = [];
   String searchText = '';
-  String? categoryFilter; // asset_category_id, null = all
+  String? categoryFilter;
   bool isLoading = false;
   String? error;
 
-  /// Assets after applying the search box and category chip.
   List<Asset> get assets {
     final q = searchText.trim().toLowerCase();
     return _assets.where((a) {
@@ -102,12 +100,9 @@ class AssetProvider extends ChangeNotifier {
             lifecycleStatus: lifecycleStatus,
           ));
 
-  /// Explicit admin edit only. Nothing calls this automatically when a report
-  /// or work order closes (Asset Independence rule).
   Future<bool> update(String id, Map<String, dynamic> changes) =>
       _write(() => _repository.updateAsset(id, changes));
 
-  /// Soft delete: retire and hide, never remove the row.
   Future<bool> retire(String id) => _write(() => _repository.retireAsset(id));
 
   Future<bool> _write(Future<void> Function() action) async {
@@ -123,8 +118,6 @@ class AssetProvider extends ChangeNotifier {
     return true;
   }
 
-
-  //M3: extra integration features:
 
   Future<List<Map<String, dynamic>>> getMaintenanceHistory(
       String assetId,

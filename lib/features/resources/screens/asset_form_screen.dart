@@ -5,8 +5,6 @@ import 'package:tarfix/features/resources/providers/asset_provider.dart';
 import '../../reporting/widgets/reporting_ui.dart';
 
 
-/// Add a new asset, or edit an existing one when [asset] is given.
-/// The asset code is fixed after creation.
 class AssetFormScreen extends StatefulWidget {
   final Asset? asset;
 

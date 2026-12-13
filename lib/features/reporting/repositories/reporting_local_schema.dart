@@ -1,9 +1,8 @@
 import 'package:sqflite/sqflite.dart';
 
-// Creates all local SQLite tables for the Reporting module (M1).
-// Every table enforces a user_id column for multi-account data isolation.
+
 Future<void> createReportingTables(Database db) async {
-  // 1. Unsubmitted report drafts
+
   await db.execute('''
     CREATE TABLE IF NOT EXISTS report_drafts (
       draft_id TEXT PRIMARY KEY,
@@ -17,7 +16,6 @@ Future<void> createReportingTables(Database db) async {
     )
   ''');
 
-  // 2. Offline cached maintenance reports (includes pending sync queue)
   await db.execute('''
     CREATE TABLE IF NOT EXISTS cached_reports (
       user_id TEXT NOT NULL,
@@ -38,7 +36,6 @@ Future<void> createReportingTables(Database db) async {
     )
   ''');
 
-  // 3. Offline cached report status timeline
   await db.execute('''
     CREATE TABLE IF NOT EXISTS cached_report_history (
       user_id TEXT NOT NULL,
@@ -53,7 +50,6 @@ Future<void> createReportingTables(Database db) async {
     )
   ''');
 
-  // 4. Offline cached personal notifications
   await db.execute('''
     CREATE TABLE IF NOT EXISTS cached_notifications (
       user_id TEXT NOT NULL,
@@ -68,7 +64,6 @@ Future<void> createReportingTables(Database db) async {
     )
   ''');
 
-  // 5. Offline lookup caches for report submission dropdowns (scoped by user_id)
   await db.execute('''
     CREATE TABLE IF NOT EXISTS cached_issue_categories (
       user_id TEXT NOT NULL,
@@ -107,7 +102,6 @@ Future<void> createReportingTables(Database db) async {
     )
   ''');
 
-  // 6. Offline read-only cache for campus announcements (M3 read contract)
   await db.execute('''
     CREATE TABLE IF NOT EXISTS cached_announcements (
       user_id TEXT NOT NULL,
@@ -124,7 +118,6 @@ Future<void> createReportingTables(Database db) async {
     )
   ''');
 
-  // 7. Offline read-only cache for scheduled maintenance events (M2 read contract)
   await db.execute('''
     CREATE TABLE IF NOT EXISTS cached_maintenance_events (
       user_id TEXT NOT NULL,
@@ -140,7 +133,6 @@ Future<void> createReportingTables(Database db) async {
     )
   ''');
 
-  // Indexes for per-user queries and sync lookups
   await db.execute(
     'CREATE INDEX IF NOT EXISTS idx_report_drafts_user ON report_drafts(user_id, updated_at DESC)',
   );

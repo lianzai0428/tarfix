@@ -4,7 +4,6 @@ import '../auth_provider.dart';
 import '../../../features/reporting/widgets/reporting_ui.dart';
 import '../../../features/resources/models/campus.dart';
 
-// Public registration screen restricted to the 'reporter' role.
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 

@@ -8,7 +8,6 @@ class EventRepository {
 
   Future<List<MaintenanceEvent>> getEvents() async {
     try {
-      // Best-effort: store scheduled -> ongoing -> ended by the clock. Never blocks reading.
       await syncStatuses();
       final rows = await _supabase.from('maintenance_events').select().order('start_at', ascending: true);
       final db = await LocalDatabase().database;
@@ -27,8 +26,6 @@ class EventRepository {
     }
   }
 
-  /// Moves stored statuses forward by the clock. Cancelled events are never touched.
-  /// Silently does nothing for users who may not update events.
   Future<void> syncStatuses() async {
     try {
       final now = DateTime.now().toUtc().toIso8601String();
@@ -46,7 +43,6 @@ class EventRepository {
     } catch (_) {}
   }
 
-  /// Work orders(m3) created from this event(m2), newest first.
   Future<List<Map<String, dynamic>>> getWorkOrdersForEvent(
       String eventId,
   ) async {
@@ -87,9 +83,6 @@ class EventRepository {
     });
   }
 
-  /// Cancel = status change, never delete. Rules (checked here, in Dart):
-  /// only a scheduled or ongoing event can be cancelled, and its work order,
-  /// if any, must already be closed or cancelled ("cancel the work order first").
   Future<void> cancelEvent(String id) async {
     final row = await _supabase
         .from('maintenance_events')

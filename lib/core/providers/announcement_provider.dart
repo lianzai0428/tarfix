@@ -23,12 +23,10 @@ class AnnouncementProvider extends ChangeNotifier {
 
   bool _disposed = false;
 
-  // query and filters
   String _searchQuery = '';
   String? _categoryFilter;
   AnnouncementTargetType? _targetFilter;
 
-  //GETTERS
   List<Announcement> get announcements => List.unmodifiable(_announcements);
 
   List<String> get categories {
@@ -97,7 +95,6 @@ class AnnouncementProvider extends ChangeNotifier {
     return null;
   }
 
-  //SETTERS
   void setSearchQuery(String value) {
     _searchQuery = value;
     _notify();

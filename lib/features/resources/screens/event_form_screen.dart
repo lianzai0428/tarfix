@@ -6,8 +6,6 @@ import 'package:tarfix/features/resources/providers/event_provider.dart';
 import '../../reporting/widgets/reporting_ui.dart';
 
 
-
-/// Create a maintenance event. The end must not be earlier than the start.
 class EventFormScreen extends StatefulWidget {
   const EventFormScreen({super.key});
 

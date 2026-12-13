@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import '../auth_provider.dart';
 import '../../../features/reporting/widgets/reporting_ui.dart';
 
-// Screen for requesting a password reset email.
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
 

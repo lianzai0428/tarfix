@@ -26,7 +26,6 @@ class WorkOrderRepository {
   final _maintenanceRecordRepository = MaintenanceRecordRepository();
   final _localDatabase = LocalDatabase();
 
-  //helper method assuming maximum work order num is 99999
   Future<String> _generateWorkOrderCode() async {
     final response = await _supabase
         .from('work_orders')
@@ -48,14 +47,13 @@ class WorkOrderRepository {
       nextNumber = currentNumber + 1;
     }
 
-    if (nextNumber > 99999) {  //assume limit for our assignment scope
+    if (nextNumber > 99999) {
       throw Exception('WorkOrder code limit reached');
     }
 
     return 'WO-${nextNumber.toString().padLeft(5, '0')}';
   }
 
-  //helper method for validation
   Future<String> _requireEligibleTechnician(
       String technicianId,
       ) async {
@@ -86,10 +84,9 @@ class WorkOrderRepository {
       throw Exception('Invalid technician account');
     }
 
-    return userId; //notification link to userid not technicianid
+    return userId;
   }
 
-  //helper method for validating current technician session for WO
   Future<String> _requireAssignedTechnician(
       WorkOrder order,
   ) async {
@@ -232,7 +229,6 @@ class WorkOrderRepository {
       );
     }
 
-    // Validate MaintenanceReport source
     if (reportId != null) {
       final report = await _supabase
           .from('maintenance_reports')
@@ -258,8 +254,7 @@ class WorkOrderRepository {
 
       if (status == MaintenanceReportStatus.inProgress &&
           !existingOrders.any(
-                (order) =>
-            order.status == WorkOrderStatus.cancelled,
+                (order) => order.status == WorkOrderStatus.cancelled,
           )) {
         throw Exception(
           'No cancelled WorkOrder to replace',
@@ -302,12 +297,7 @@ class WorkOrderRepository {
       priority: priority,
       dueAt: dueAt,
     );
-
-    // Generate WorkOrder code
-    final workOrderCode =
-    await _generateWorkOrderCode();
-
-    // Create WorkOrder
+    final workOrderCode = await _generateWorkOrderCode();
     final response = await _supabase
         .from('work_orders')
         .insert({
@@ -316,7 +306,7 @@ class WorkOrderRepository {
           'event_id': eventId,
           'instructions': instructions.trim(),
           'priority': priority.name,
-          'due_at': dueAt?.toUtc().toIso8601String(), // convert back to timestamptz
+          'due_at': dueAt?.toUtc().toIso8601String(),
           'created_by': adminId,
           'status': WorkOrderStatus.pending.value,
         })
@@ -326,7 +316,6 @@ class WorkOrderRepository {
     final workOrderId =
     response['work_order_id'] as String;
 
-    // Synchronize report priority
     if (reportId != null) {
       await _supabase
           .from('maintenance_reports')
@@ -338,7 +327,6 @@ class WorkOrderRepository {
           .single();
     }
 
-    // Record initial WorkOrder history
     await _historyRepository.recordHistory(
       workOrderId: workOrderId,
       oldStatus: null,
@@ -549,7 +537,6 @@ class WorkOrderRepository {
     String? reporterId;
     MaintenanceReportStatus? oldReportStatus;
 
-    // Validate associated MaintenanceReport
     if (reportId != null) {
       final report = await _supabase
           .from('maintenance_reports')
@@ -577,7 +564,6 @@ class WorkOrderRepository {
 
     final now = DateTime.now().toUtc().toIso8601String();
 
-    // Update WorkOrder
     final updated = await _supabase
         .from('work_orders')
         .update({
@@ -597,7 +583,6 @@ class WorkOrderRepository {
       );
     }
 
-    // Record WorkOrder history
     await _historyRepository.recordHistory(
       workOrderId: workOrderId,
       oldStatus: WorkOrderStatus.assigned,
@@ -606,7 +591,6 @@ class WorkOrderRepository {
       note: 'Technician started maintenance',
     );
 
-    // Synchronize MaintenanceReport
     if (reportId != null && oldReportStatus != null &&
         oldReportStatus != MaintenanceReportStatus.inProgress) {
       final updatedReport = await _supabase
@@ -626,7 +610,6 @@ class WorkOrderRepository {
         );
       }
 
-      // Record report status history
       await _reportHistoryRepository.recordHistory(
         reportId: reportId,
         oldStatus: oldReportStatus,
@@ -635,7 +618,6 @@ class WorkOrderRepository {
         note: 'Maintenance work has started',
       );
 
-      // Notify Reporter
       await _notificationRepository.createNotification(
         userId: reporterId!,
         reportId: reportId,
@@ -678,7 +660,6 @@ class WorkOrderRepository {
       throw Exception('Action taken is required');
     }
 
-    // Create MaintenanceRecord
     final recordId = await _maintenanceRecordRepository.createRecord(
       workOrderId: workOrderId,
       technicianId: order.technicianId!,
@@ -689,7 +670,6 @@ class WorkOrderRepository {
       evidencePath: evidencePath,
     );
 
-    // Update WorkOrder status
     final updated = await _supabase
         .from('work_orders')
         .update({'status': WorkOrderStatus.awaitingVerification.value,})
@@ -705,7 +685,6 @@ class WorkOrderRepository {
       );
     }
 
-    // Record WorkOrder history
     await _historyRepository.recordHistory(
       workOrderId: workOrderId,
       oldStatus: WorkOrderStatus.inProgress,
@@ -714,7 +693,6 @@ class WorkOrderRepository {
       note: 'Maintenance submitted: ${outcome.value}',
     );
 
-    // Notify Admin
     await _notificationRepository.createNotification(
       userId: order.createdBy,
       reportId: order.reportId,
@@ -756,7 +734,6 @@ class WorkOrderRepository {
       );
     }
 
-    // Retrieve latest MaintenanceRecord
     final record = await _maintenanceRecordRepository
         .fetchLatestRecord(workOrderId);
 
@@ -770,7 +747,6 @@ class WorkOrderRepository {
       );
     }
 
-    // Validate assigned Technician
     final technicianId = order.technicianId;
     if (technicianId == null) {
       throw Exception('Assigned technician not found');
@@ -790,7 +766,6 @@ class WorkOrderRepository {
 
     final technicianUserId = technician['user_id'] as String;
 
-    // Validate associated MaintenanceReport
     final reportId = order.reportId;
 
     String? reporterId;
@@ -816,14 +791,12 @@ class WorkOrderRepository {
       reporterId = report['reporter_id'] as String;
     }
 
-    // Determine verification result
     final newStatus = approved
         ? WorkOrderStatus.closed
         : WorkOrderStatus.inProgress;
 
     final now = DateTime.now().toUtc().toIso8601String();
 
-    // Update WorkOrder
     final updated = await _supabase
         .from('work_orders')
         .update({
@@ -845,7 +818,6 @@ class WorkOrderRepository {
       );
     }
 
-    // Record WorkOrder history
     await _historyRepository.recordHistory(
       workOrderId: workOrderId,
       oldStatus: WorkOrderStatus.awaitingVerification,
@@ -855,7 +827,6 @@ class WorkOrderRepository {
           'Maintenance verified and accepted',
     );
 
-    // Resolve associated report if accepted
     if (approved && reportId != null) {
       final updatedReport = await _supabase
           .from('maintenance_reports')
@@ -886,7 +857,6 @@ class WorkOrderRepository {
         note: 'Maintenance verified by administrator',
       );
 
-      // Notify Reporter
       await _notificationRepository.createNotification(
         userId: reporterId!,
         reportId: reportId,
@@ -898,7 +868,6 @@ class WorkOrderRepository {
       );
     }
 
-    // Notify Technician
     await _notificationRepository.createNotification(
       userId: technicianUserId,
       reportId: reportId,
@@ -937,10 +906,8 @@ class WorkOrderRepository {
     }
 
     final technicianId = order.technicianId;
-
     String? technicianUserId;
 
-    // Retrieve assigned Technician's user ID
     if (technicianId != null) {
       final technician = await _supabase
           .from('technicians')
@@ -951,7 +918,6 @@ class WorkOrderRepository {
       technicianUserId = technician['user_id'] as String;
     }
 
-    // Prepare WorkOrder update instruction but not execute yet
     final query = _supabase
         .from('work_orders')
         .update({
@@ -960,8 +926,7 @@ class WorkOrderRepository {
         .eq('work_order_id', workOrderId)
         .eq('status', order.status.value);
 
-    // Ensure assignment has not changed
-    final updated = await (  //await executes
+    final updated = await (
         technicianId == null
             ? query.isFilter('technician_id', null)
             : query.eq('technician_id', technicianId)
@@ -975,7 +940,6 @@ class WorkOrderRepository {
       );
     }
 
-    // Record cancellation history
     await _historyRepository.recordHistory(
       workOrderId: workOrderId,
       oldStatus: order.status,
@@ -984,7 +948,6 @@ class WorkOrderRepository {
       note: reason.trim(),
     );
 
-    // Notify assigned Technician, if applicable
     if (technicianUserId != null) {
       await _notificationRepository.createNotification(
         userId: technicianUserId,
@@ -1025,27 +988,22 @@ class WorkOrderRepository {
 
       dueAt = DateTime.parse(event['end_at'] as String);
     }
-    // Determine whether priority has changed
-    final priorityChanged = order.priority != priority;
 
-    // Determine whether deadline has changed
+    final priorityChanged = order.priority != priority;
     final deadlineChanged = order.dueAt == null
         ? dueAt != null
         : dueAt == null || !order.dueAt!.isAtSameMomentAs(dueAt);
 
-    // Validate priority and deadline
     _validatePriorityDeadline(
       priority: priority,
       dueAt: dueAt,
       deadlineChanged: order.eventId == null && deadlineChanged,
     );
 
-    // No changes required
     if (!priorityChanged && !deadlineChanged) {
       return;
     }
 
-    // Retrieve assigned Technician's user ID
     String? technicianUserId;
 
     if (order.technicianId != null) {
@@ -1058,7 +1016,6 @@ class WorkOrderRepository {
       technicianUserId = technician['user_id'] as String;
     }
 
-    // Prepare WorkOrder update
     var query = _supabase
         .from('work_orders')
         .update({
@@ -1069,7 +1026,6 @@ class WorkOrderRepository {
         .eq('status', order.status.value)
         .eq('priority', order.priority.name);
 
-    // Check whether original deadline has changed
     query = order.dueAt == null
         ? query.isFilter('due_at', null)
         : query.eq(
@@ -1077,7 +1033,6 @@ class WorkOrderRepository {
             order.dueAt!.toUtc().toIso8601String(),
           );
 
-    // Check whether Technician assignment has changed
     query = order.technicianId == null
         ? query.isFilter('technician_id', null)
         : query.eq('technician_id', order.technicianId!);
@@ -1092,7 +1047,6 @@ class WorkOrderRepository {
       );
     }
 
-    // Synchronize MaintenanceReport priority
     if (priorityChanged && order.reportId != null) {
       await _supabase
           .from('maintenance_reports')
@@ -1104,7 +1058,6 @@ class WorkOrderRepository {
           .single();
     }
 
-    // Notify assigned Technician
     if (technicianUserId != null) {
       final changes = <String>[];
 
@@ -1132,8 +1085,6 @@ class WorkOrderRepository {
     }
   }
 
-  //sqllite functions
-  //save workorders into sqllite
   Future<void> _cacheWorkOrders({
     required String userId,
     required List<WorkOrder> orders,
@@ -1143,14 +1094,12 @@ class WorkOrderRepository {
     final cachedAt = DateTime.now().toUtc().toIso8601String();
 
     await db.transaction((txn) async {
-      // Remove previous cached WorkOrders
       await txn.delete(
         'cached_work_orders',
         where: 'user_id = ?',
         whereArgs: [userId],
       );
 
-      // Insert latest WorkOrders
       for (final order in orders) {
         await txn.insert(
           'cached_work_orders',
@@ -1200,8 +1149,7 @@ class WorkOrderRepository {
   Future<List<WorkOrder>> refreshMyWorkOrders() async {
     final userId = await AuthHelper.requireTechnician();
 
-    // Retrieve Technician ID
-    final technician = await _supabase  //dont use fetchTechnicianByUserId()
+    final technician = await _supabase
         .from('technicians')
         .select('technician_id, is_active')
         .eq('user_id', userId)
@@ -1217,14 +1165,12 @@ class WorkOrderRepository {
 
     final technicianId = technician['technician_id'] as String;
 
-    // Reuse existing remote retrieval
     final orders = await fetchTechnicianWorkOrders(technicianId);
 
-    // Ensure the account has not changed
     if (_supabase.auth.currentUser?.id != userId) {
       throw Exception('User session has changed');
     }
-    // Save latest WorkOrders into SQLite
+
     await _cacheWorkOrders(
       userId: userId,
       orders: orders,
@@ -1260,20 +1206,27 @@ class WorkOrderRepository {
       'work_order_id',
       orders.map((order) => order.workOrderId).toList(),
     );
+
     final locations = await _supabase
         .from('locations')
         .select('location_id, parent_location_id, name');
+
     final locationMap = {
       for (final location in locations)
         location['location_id'] as String: location,
     };
+
     for (final row in response) {
       final source = (row['maintenance_reports'] ??
           row['maintenance_events']) as Map<String, dynamic>?;
+
       if (source == null) continue;
+
       final names = <String>[];
       final visited = <String>{};
+
       String? id = source['location_id'] as String?;
+
       while (id != null && visited.add(id)) {
         final location = locationMap[id];
         if (location == null) break;

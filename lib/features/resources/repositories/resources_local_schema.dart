@@ -1,8 +1,5 @@
 import 'package:sqflite/sqflite.dart';
 
-/// M2 local cache tables. Called from LocalDatabase._onCreate.
-/// Schema changes: bump nothing, clear app data and rerun (team convention).
-/// These are shared reference data, so no user_id column is needed.
 Future<void> createResourceTables(Database db) async {
   await db.execute('''
     CREATE TABLE IF NOT EXISTS resource_campuses (

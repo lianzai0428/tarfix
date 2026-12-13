@@ -6,7 +6,6 @@ import '../utils/auth_helper.dart';
 class AnnouncementRepository {
   final _supabase = SupabaseConfig.client;
 
-  //helper function for validating announcement input
   Future<void> _validateAnnouncement({
     required String title,
     required String message,

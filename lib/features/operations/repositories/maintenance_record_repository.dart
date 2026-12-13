@@ -71,7 +71,7 @@ class MaintenanceRecordRepository {
     return response['maintenance_record_id'] as String;
   }
 
-  //sqllite methods
+
   Future<void> saveDraft({
     required String workOrderId,
     required String findings,
@@ -81,8 +81,6 @@ class MaintenanceRecordRepository {
     String? localEvidencePath,
   }) async {
     final userId = _supabase.auth.currentUser?.id;
-    //this does not send a network request to the Supabase server,
-    // it just retrieve local supabase client object
 
     if (userId == null) {
       throw Exception('Please log in first');
@@ -104,7 +102,6 @@ class MaintenanceRecordRepository {
         DateTime.now().toUtc().toIso8601String(),
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
-      //replace conflict with new data matching primary key
     );
   }
 
@@ -134,7 +131,7 @@ class MaintenanceRecordRepository {
   }
 
   Future<List<Map<String, dynamic>>> fetchDrafts() async {
-    // fetch all drafts
+
     final userId = _supabase.auth.currentUser?.id;
 
     if (userId == null) {

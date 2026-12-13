@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tarfix/features/reporting/widgets/reporting_ui.dart';
 
-// Accessibility settings screen for Dark/Light theme, High Contrast, and Text Size scaling.
 class AccessibilitySettingsScreen extends StatelessWidget {
   const AccessibilitySettingsScreen({super.key});
 
@@ -42,7 +41,6 @@ class AccessibilitySettingsScreen extends StatelessWidget {
             body: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                // Live Preview Card
                 Text(
                   'LIVE PREVIEW',
                   style: TextStyle(
@@ -134,10 +132,7 @@ class AccessibilitySettingsScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-
                 const SizedBox(height: 22),
-
-                // Theme & Contrast Card
                 Text(
                   'APPEARANCE & CONTRAST',
                   style: TextStyle(
@@ -238,10 +233,7 @@ class AccessibilitySettingsScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-
                 const SizedBox(height: 22),
-
-                // Text Size Card
                 Text(
                   'TEXT SIZE',
                   style: TextStyle(
@@ -334,10 +326,7 @@ class AccessibilitySettingsScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-
                 const SizedBox(height: 20),
-
-                // Reset Button
                 SizedBox(
                   height: 48,
                   child: OutlinedButton.icon(

@@ -1,12 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
-//import 'package:material_ui/material_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
-// Persisted accessibility controller for the Reporting module (M1):
-// Dark/Light mode, High Contrast mode, and dynamic Text Scaling.
 class ReportingAccessibility extends ChangeNotifier {
   static final ReportingAccessibility instance =
   ReportingAccessibility._internal();
@@ -42,7 +39,7 @@ class ReportingAccessibility extends ChangeNotifier {
       _textScale = savedScale.clamp(0.85, 1.35);
       notifyListeners();
     } catch (_) {
-      // Fall back to default visual settings if local preference file cannot be read.
+
     }
   }
 
@@ -56,7 +53,7 @@ class ReportingAccessibility extends ChangeNotifier {
       });
       await file.writeAsString(payload, flush: true);
     } catch (_) {
-      // Keep in-memory settings even if disk write fails.
+
     }
   }
 
@@ -254,7 +251,6 @@ class ReportingAccessibility extends ChangeNotifier {
   }
 }
 
-// Dynamic accessibility-aware color palette (Light, Dark, and High Contrast).
 class ReportingTheme {
   static bool get _dark => ReportingAccessibility.instance.isDarkMode;
   static bool get _hc => ReportingAccessibility.instance.highContrast;

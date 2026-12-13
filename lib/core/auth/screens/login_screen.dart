@@ -5,7 +5,6 @@ import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 import '../../../features/reporting/widgets/reporting_ui.dart';
 
-// Login screen for all roles (reporter, admin, technician).
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 

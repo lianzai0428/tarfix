@@ -5,7 +5,6 @@ import 'package:tarfix/features/reporting/models/reporting_models.dart';
 import 'package:tarfix/features/reporting/providers/reporting_provider.dart';
 import 'package:tarfix/features/reporting/widgets/reporting_ui.dart';
 
-// Polished read-only screen displaying campus announcements and scheduled maintenance events.
 class AnnouncementsEventsScreen extends StatefulWidget {
   final String userId;
   final int initialTabIndex;

@@ -6,7 +6,6 @@ import 'package:tarfix/features/reporting/providers/reporting_provider.dart';
 import 'package:tarfix/features/reporting/screens/create_report_screen.dart';
 import 'package:tarfix/features/reporting/widgets/reporting_ui.dart';
 
-// Polished screen displaying locally saved unsubmitted report drafts isolated per user.
 class DraftsScreen extends StatefulWidget {
   final String userId;
 

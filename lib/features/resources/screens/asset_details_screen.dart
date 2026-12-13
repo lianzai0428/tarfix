@@ -7,7 +7,6 @@ import 'package:tarfix/features/resources/screens/asset_form_screen.dart';
 import '../../reporting/widgets/reporting_ui.dart';
 
 
-/// Admin view of one asset: details, edit and retire (soft delete).
 class AssetDetailsScreen extends StatefulWidget {
   final String assetId;
 
