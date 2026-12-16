@@ -905,9 +905,20 @@ class ReportingRepository {
     final db = await LocalDatabase().database;
 
     try {
+      final profile = await _supabase
+          .from('user_profiles')
+          .select('campus_id')
+          .eq('user_id', userId)
+          .single();
+
+      final campusId = profile['campus_id'] as String?;
+
+      if (campusId == null) return [];
+
       final remoteRaw = await _supabase
           .from('maintenance_events')
-          .select()
+          .select('*, locations!inner(campus_id)')
+          .eq('locations.campus_id', campusId)
           .order('start_at', ascending: false);
 
       final items = (remoteRaw as List)
